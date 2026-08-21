@@ -1,4 +1,4 @@
-# meta: schema_version=35, exported_at=2026-08-21T04:23:27Z, record_count=43126, confidence_threshold=0
+# meta: schema_version=35, exported_at=2026-08-21T12:06:18Z, record_count=43126, confidence_threshold=0
 argus_record_id,id,identifier,identifier_type,device_category,manufacturer,model,confidence,source_type,source_url,source_excerpt,geographic_scope,description,first_seen,last_verified,notes
 eea6f74486eea9c0,1,e4:aa:ea:80:a1:9b,mac,alpr,Flock Safety,,70,crowdsourced,https://raw.githubusercontent.com/0xXyc/flock-you-wifi-recon/main/README.md,"_flagged:64 ch:10     ← baseline: 0 matches
 [+00:07:23.948] MATCH(oui_flock) PROBE_REQ src:e4:aa:ea:80:a1:9b ssid:""<hidden>"" rssi:-82 ch:5 hits:1
