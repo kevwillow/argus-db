@@ -239,7 +239,9 @@ SOURCE_TYPE_CEILINGS: dict[str, int] = {
 
 # §8.4 / §11 #12 Pi self-exclude OUIs.
 PI_SELF_EXCLUDE_OUIS: frozenset[str] = frozenset(
-    {"b8:27:eb", "dc:a6:32", "e4:5f:01", "28:cd:c1"}
+    # Every IEEE MA-L assignment to Raspberry Pi (registry 2026-07-28).
+    {"b8:27:eb", "dc:a6:32", "e4:5f:01", "28:cd:c1",
+     "d8:3a:dd", "88:a2:9e", "98:fe:54", "2c:cf:67"}
 )
 
 # CP19 (§7.5) — source_type values excluded from the high-confidence Lynceus
@@ -674,7 +676,10 @@ _BLE_LOCAL_NAME_TEMPLATE_CHARS = "[]()?*+|<>%"
 
 
 def _ble_local_name_is_template(value: str) -> bool:
-    return any(ch in value for ch in _BLE_LOCAL_NAME_TEMPLATE_CHARS)
+    # A trailing separator marks a prefix ("Flock-", "fi-walk-"), and an
+    # exact-name matcher would only fire on that literal (review, 2026-12-12).
+    return (any(ch in value for ch in _BLE_LOCAL_NAME_TEMPLATE_CHARS)
+            or value.endswith(("-", "_")))
 
 
 # CP51 (§4.4, MAC-517, MAC-752) — ssid_pattern → Lynceus 0.9.2 substring
@@ -709,6 +714,30 @@ def _strict_base(s: str) -> str:
             break
         out.append(ch)
     return "".join(out).strip()
+
+
+# Mirrors export_lynceus.py (the _reconcile cross-check needs parity).
+def _sep_options(chars: str) -> tuple[str, ...]:
+    """An optional separator block `[_-]?` matches nothing or one of its
+    characters, so the stem must be emitted in each form: `arlo[_-]?cam`
+    gives arlocam, arlo_cam and arlo-cam. Emitting only `arlocam` never
+    matched a real SSID such as Arlo_Cam_1234 (review, 2026-12-12)."""
+    return ("", *dict.fromkeys(chars))
+
+
+def _drop_redundant_stems(stems: list[str]) -> list[str]:
+    """Drop a stem that contains another emitted stem (case-insensitive):
+    under substring matching it can never match anything the shorter one
+    misses. Keeps first-seen order."""
+    low = [x.lower() for x in stems]
+    out: list[str] = []
+    seen: set[str] = set()
+    for x, lx in zip(stems, low):
+        if lx in seen or any(o != lx and o in lx for o in low):
+            continue
+        seen.add(lx)
+        out.append(x)
+    return out
 
 
 def _parse_stems(s: str) -> list[str] | None:
@@ -753,7 +782,7 @@ def _parse_stems(s: str) -> list[str] | None:
                                 break
                             branch_chars.append(c)
                         if has_metachar:
-                            full_branch_chars: list[str] = list(prefix)
+                            variants: list[str] = [prefix]
                             bpos = 0
                             bn = len(branch)
                             while bpos < bn:
@@ -768,18 +797,21 @@ def _parse_stems(s: str) -> list[str] | None:
                                         and bend + 1 < bn
                                         and branch[bend + 1] == "?"
                                     ):
+                                        variants = [v + x for v in variants
+                                                    for x in _sep_options(binner)]
                                         bpos = bend + 2
                                         continue
                                     else:
                                         return None
                                 elif bc in _SSID_STEM_METACHARS:
                                     return None
-                                full_branch_chars.append(bc)
+                                variants = [v + bc for v in variants]
                                 bpos += 1
-                            full_branch = "".join(full_branch_chars).strip()
-                            if not full_branch:
-                                return None
-                            new_stems.append(full_branch)
+                            for full_branch in variants:
+                                full_branch = full_branch.strip()
+                                if not full_branch:
+                                    return None
+                                new_stems.append(full_branch)
                         else:
                             branch_stem = "".join(branch_chars).strip()
                             if not branch_stem:
@@ -796,6 +828,7 @@ def _parse_stems(s: str) -> list[str] | None:
                 break
             inner = s[pos + 1:end]
             if set(inner) <= {"_", "-"} and end + 1 < n and s[end + 1] == "?":
+                stems = [st + x for st in stems for x in _sep_options(inner)]
                 pos = end + 2
                 continue
             break
@@ -851,7 +884,7 @@ def _ssid_pattern_to_substring(value: str) -> list[str] | None:
             if len(sb) < _SSID_STEM_MIN_LEN:
                 return None
             out.extend(stems)
-        return out or None
+        return _drop_redundant_stems(out) or None
 
     stems = _parse_stems(s)
     if stems is None:
@@ -861,7 +894,7 @@ def _ssid_pattern_to_substring(value: str) -> list[str] | None:
         return None
     if len(sb) < _SSID_STEM_MIN_LEN:
         return None
-    return stems or None
+    return _drop_redundant_stems(stems) or None
 
 
 def _assign_drop_bin(
