@@ -587,3 +587,9 @@ def test_421_carries_the_security_headers(gui, rows):
         c.close()
     finally:
         srv.shutdown()
+
+
+def test_cut_excerpt_and_description_say_so(gui):
+    row = {"identifier": "x", "model": "m" * 200, "source_excerpt": "s" * 900}
+    page = gui.render([row], 1, {}, {f: [] for f in gui.FACETS}, {}, 1, "csv")
+    assert "(90 more characters)" in page and "(500 more characters)" in page

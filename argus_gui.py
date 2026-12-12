@@ -545,7 +545,7 @@ source: {e(src_label)} &middot; exported {e(meta.get('exported_at','?'))}</span>
             desc = norm(r.get("description")) or norm(r.get("model"))
             parts.append(
                 f"<tr><td><code>{e(r.get('identifier'))}</code>"
-                + (f'<div class="meta">{e(desc[:110])}</div>' if desc else "")
+                + (f'<div class="meta">{clip(desc, 110)}</div>' if desc else "")
                 + f"</td><td><span class=\"chip\">{e(r.get('identifier_type'))}</span></td>"
                 f"<td>{e(r.get('manufacturer'))}</td>"
                 f"<td>{e(r.get('device_category'))}</td>"
@@ -553,7 +553,7 @@ source: {e(src_label)} &middot; exported {e(meta.get('exported_at','?'))}</span>
                 "<td><details><summary>source</summary><div class=\"prov\">"
                 f"<div><b>source_type</b> {e(r.get('source_type'))}</div>"
                 f"<div><b>source_url</b> {linkify(r.get('source_url'))}</div>"
-                f"<div><b>excerpt</b> {e(norm(r.get('source_excerpt'))[:400])}</div>"
+                f"<div><b>excerpt</b> {clip(norm(r.get('source_excerpt')), 400)}</div>"
                 f"<div><b>geographic_scope</b> {e(r.get('geographic_scope')) or '<i>null</i>'}</div>"
                 f"<div><b>first_seen</b> {e(r.get('first_seen'))} &middot; "
                 f"<b>last_verified</b> {e(r.get('last_verified'))}</div>"
