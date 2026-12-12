@@ -38,8 +38,9 @@ feed **132 -> 129**.
 
 ### Fixed
 
-- SSID stems are now exported in every separator form the source pattern allows, so `foo_bar`,
-  `foo-bar` and `foobar` all match. This adds 24 rows to the standard feed.
+- SSID stems with an optional separator in the middle (`foo[_-]?bar`) are now exported in every
+  form: `foo_bar`, `foo-bar` and `foobar`. A trailing optional separator adds no form, because the
+  bare stem already matches as a prefix. This adds 24 rows to the standard feed.
 - BLE local-name prefix stubs that end in `-` or `_` are no longer exported (3 rows).
 - The Raspberry Pi self-exclusion now covers all eight Raspberry Pi OUIs, and both export paths
   apply it.
