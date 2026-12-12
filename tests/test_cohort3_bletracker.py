@@ -8,6 +8,7 @@ cite-paste is verbatim, that §11 #7 (<=200 char excerpt) is app-enforced
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -26,7 +27,12 @@ freeze_cohort_db()
 from db.sources import cohort3_bletracker as c3  # noqa: E402
 
 RAW_PRESENT = (REPO / c3.A_AIRGUARD_PB).exists() and (REPO / c3.APK_PEBBLEBEE["artifact"]).exists()
-needs_raw = pytest.mark.skipif(not RAW_PRESENT, reason="gitignored raw artifacts/APKs not on disk")
+# raw_artifacts keeps these out of the public tier; under ARGUS_REQUIRE_ALL=1
+# a missing artifact fails instead of skipping (README "Testing").
+def needs_raw(test):
+    skip = pytest.mark.skipif(not RAW_PRESENT and os.environ.get("ARGUS_REQUIRE_ALL") != "1",
+                              reason="gitignored raw artifacts/APKs not on disk")
+    return pytest.mark.raw_artifacts(skip(test))
 
 
 # --- §4.3 canonicalization -------------------------------------------------

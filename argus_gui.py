@@ -22,7 +22,7 @@ DESIGN NOTES — why it is shaped this way
   project exists to narrow, so the server binds 127.0.0.1, logs nothing, and
   makes no outbound request. --host is available but warns.
 
-* NO NETWORK ASSETS. All CSS and JS are inline. The page renders with no CDN, no
+* NO NETWORK ASSETS. All CSS is inline and the page has no JavaScript. The page renders with no CDN, no
   fonts, no analytics, and works fully offline.
 
 * FACETS ARE CHOSEN FROM THE DATA. 77% of rows carry device_category='unknown',
@@ -40,6 +40,7 @@ import io
 import json
 import os
 import re
+import socket
 import sqlite3
 import sys
 import threading
@@ -78,7 +79,7 @@ def load_csv(path: Path) -> tuple[list[dict], dict]:
     assumed. Fields are also multi-line (notes is published verbatim), so the
     csv module does the parsing; line counting would be wrong.
     """
-    text = path.read_text(encoding="utf-8", errors="replace")
+    text = path.read_text(encoding="utf-8")  # strict: never alter an identifier silently
     first, _, rest = text.partition("\n")
     meta = {}
     if first.startswith("# meta:"):
@@ -99,19 +100,36 @@ def load_csv(path: Path) -> tuple[list[dict], dict]:
 
 
 def load_db(path: Path) -> tuple[list[dict], dict]:
-    """Load active rows from the SQLite database (read-only)."""
-    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
-    con.row_factory = sqlite3.Row
-    cols = ("id, identifier, identifier_type, device_category, manufacturer, "
-            "model, confidence, source_type, source_url, source_excerpt, "
-            "geographic_scope, first_seen, last_verified, notes")
-    rows = [dict(r) for r in con.execute(
-        f"SELECT {cols} FROM identifiers WHERE superseded_by IS NULL")]
-    ver = con.execute("SELECT MAX(version) FROM schema_version").fetchone()[0]
-    con.close()
-    for r in rows:
-        r.setdefault("argus_record_id", "")
-        r.setdefault("description", "")
+    """Load active rows from the SQLite database (read-only).
+
+    Values are turned into the strings the CSV carries (NULL -> ""), so search
+    and render see one shape whichever source is loaded. argus_record_id and
+    description are derived the way the exporter derives them.
+    """
+    from types import SimpleNamespace
+
+    from db.export.argus_record_id import argus_record_id
+    from db.validation.export_lynceus import _format_description
+
+    con = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
+    try:
+        con.row_factory = sqlite3.Row
+        cols = ("id, identifier, identifier_type, device_category, manufacturer, "
+                "model, confidence, source_type, source_url, source_excerpt, "
+                "geographic_scope, first_seen, last_verified, notes")
+        raw = [dict(r) for r in con.execute(
+            f"SELECT {cols} FROM identifiers WHERE superseded_by IS NULL")]
+        ver = con.execute("SELECT MAX(version) FROM schema_version").fetchone()[0]
+    finally:
+        con.close()
+    rows = []
+    for r in raw:
+        r = {k: "" if v is None else str(v) for k, v in r.items()}
+        r["argus_record_id"] = (argus_record_id(r["identifier_type"], r["identifier"])
+                                if r["identifier_type"] and r["identifier"] else "")
+        r["description"] = _format_description(SimpleNamespace(
+            manufacturer=r["manufacturer"], device_category=r["device_category"]))
+        rows.append(r)
     return rows, {"schema_version": str(ver), "source": "database"}
 
 
@@ -120,7 +138,7 @@ def load_db(path: Path) -> tuple[list[dict], dict]:
 # --------------------------------------------------------------------------
 
 def norm(s) -> str:
-    return (s or "").strip()
+    return "" if s is None else str(s).strip()
 
 
 def search(rows: list[dict], q: dict) -> list[dict]:
@@ -132,7 +150,7 @@ def search(rows: list[dict], q: dict) -> list[dict]:
         ok = True
         for f in FACETS:
             want = q.get(f)
-            if want and norm(r.get(f)) != want:
+            if want and (norm(r.get(f)) or BLANK) != want:
                 ok = False
                 break
         if not ok:
@@ -140,8 +158,10 @@ def search(rows: list[dict], q: dict) -> list[dict]:
         if mfr and mfr not in norm(r.get("manufacturer")).lower():
             continue
         if cmin is not None:
+            # Blank confidence means unscored, not zero (README), so a
+            # confidence floor excludes it rather than reading it as 0.
             try:
-                if int(norm(r.get("confidence")) or 0) < cmin:
+                if int(norm(r.get("confidence"))) < cmin:
                     continue
             except ValueError:
                 continue
@@ -155,8 +175,11 @@ def search(rows: list[dict], q: dict) -> list[dict]:
     return out
 
 
+BLANK = "(blank)"   # facet label for an empty value; search() maps it back
+
+
 def facet_counts(rows: list[dict]) -> dict:
-    return {f: Counter(norm(r.get(f)) or "(blank)" for r in rows).most_common()
+    return {f: Counter(norm(r.get(f)) or BLANK for r in rows).most_common()
             for f in FACETS}
 
 
@@ -174,6 +197,10 @@ _BIDI = {
     0x202A: "<LRE>", 0x202B: "<RLE>", 0x202C: "<PDF>",
     0x202D: "<LRO>", 0x202E: "<RLO>",
     0x2066: "<LRI>", 0x2067: "<RLI>", 0x2068: "<FSI>", 0x2069: "<PDI>",
+    # Zero-width characters: invisible, so two identifiers that differ only
+    # by one would otherwise render the same.
+    0x200B: "<ZWSP>", 0x200C: "<ZWNJ>", 0x200D: "<ZWJ>", 0x2060: "<WJ>",
+    0xFEFF: "<BOM>",
 }
 _BIDI_RE = re.compile("[" + "".join(chr(c) for c in _BIDI) + "]")
 
@@ -264,36 +291,13 @@ def split_notes(raw: str):
         return json.loads(n), "", False
     except Exception:
         pass
-    # The scan MUST respect string context. A naive depth counter treats a `}`
-    # inside a JSON string literal as the close of the object, truncates there,
-    # fails to parse the prefix, and silently degrades the whole row to
-    # "unparseable notes" -- losing the structured half while every test that
-    # only asserts "does not raise" still passes. Found by cross-model review
-    # 2026-09-13; latent on today's corpus (0 of 43,083 rows) and live the
-    # moment any row carries a brace inside a string.
-    depth = 0
-    in_str = False
-    esc = False
-    for i, ch in enumerate(n):
-        if in_str:
-            if esc:
-                esc = False
-            elif ch == "\\":
-                esc = True
-            elif ch == '"':
-                in_str = False
-            continue
-        if ch == '"':
-            in_str = True
-        elif ch == "{":
-            depth += 1
-        elif ch == "}":
-            depth -= 1
-            if depth == 0:
-                try:
-                    return json.loads(n[:i + 1]), n[i + 1:].strip(), False
-                except Exception:
-                    return None, n, True
+    # Parse the leading JSON value and keep the rest as prose. raw_decode
+    # respects string context, so a brace inside a string cannot end the scan.
+    try:
+        data, end = json.JSONDecoder().raw_decode(n)
+    except ValueError:
+        return None, n, True
+    return data, n[end:].strip(), False
     return None, n, True
 
 
@@ -301,6 +305,18 @@ MAX_LIST_ITEMS = 40          # the flat-list join was the one uncapped path
 MAX_VALUE_DEPTH = 12         # fmt_value recursed with no guard: one deeply
                              # nested row raised RecursionError OUTSIDE any try
                              # and took the whole page down
+
+
+def clip(s: str, limit: int) -> str:
+    """Escape s, cut to limit characters, and say how much was cut."""
+    s = str(s)
+    if len(s) <= limit:
+        return e(s)
+    return e(s[:limit]) + f'<span class="dim">&hellip; ({len(s) - limit:,} more characters)</span>'
+
+
+def more(extra: int) -> str:
+    return f'<br><span class="dim">&hellip; +{extra} more</span>' if extra > 0 else ""
 
 
 def fmt_value(v, depth: int = 0, history: bool = False) -> str:
@@ -330,11 +346,10 @@ def fmt_value(v, depth: int = 0, history: bool = False) -> str:
             when = str(v.get("at_utc", ""))[:10]
             why = v.get("rationale") or v.get("basis") or ""
             return f'{e(v["from"])} &rarr; {e(v["to"])}' + (f' <span class="dim">({e(when)})</span>' if when else "") + \
-                   (f'<br><span class="dim">{e(str(why)[:160])}</span>' if why else "")
+                   (f'<br><span class="dim">{clip(why, 160)}</span>' if why else "")
         return "<br>".join(f'<span class="dim">{e(k)}</span> {fmt_value(x, depth + 1, history)}'
-                           for k, x in list(v.items())[:8])
-    s = str(v)
-    return e(s if len(s) <= 400 else s[:400] + "\u2026")
+                           for k, x in list(v.items())[:8]) + more(len(v) - 8)
+    return clip(v, 400)
 
 
 def humanize_notes(raw: str) -> str:
@@ -343,7 +358,7 @@ def humanize_notes(raw: str) -> str:
         if not prose:
             return '<span class="dim">&mdash;</span>'
         label = "unparseable notes" if failed else "note"
-        return f'<div class="nv"><span class="dim">{label}</span> {e(prose[:800])}</div>'
+        return f'<div class="nv"><span class="dim">{label}</span> {clip(prose, 800)}</div>'
     if not isinstance(data, dict):
         return f'<div class="nv">{fmt_value(data)}</div>'
 
@@ -360,7 +375,7 @@ def humanize_notes(raw: str) -> str:
     out = []
     if prose:
         out.append(f'<div class="ngrp"><div class="nh">Note</div>'
-                   f'<div class="nv">{e(prose[:600])}</div></div>')
+                   f'<div class="nv">{clip(prose, 600)}</div></div>')
     for key, title in GROUP_ORDER:
         if key not in groups:
             continue
@@ -373,14 +388,14 @@ def humanize_notes(raw: str) -> str:
         out.append('<div class="ngrp"><div class="nh">Other</div>')
         for k, v in unknown[:12]:
             out.append(f'<div class="nv"><span class="nk">{e(k.replace("_"," "))}</span> {fmt_value(v)}</div>')
-        out.append("</div>")
+        out.append(more(len(unknown) - 12) + "</div>")
     if internal:
         items = "".join(f'<div class="nv"><span class="nk">{e(k.replace("_"," "))}</span> {fmt_value(v)}</div>'
                         for k, v in internal)
         out.append(f'<details class="nint"><summary>internal workflow fields '
                    f'({len(internal)})</summary>{items}</details>')
     out.append(f'<details class="nint"><summary>raw notes</summary>'
-               f'<pre class="nraw">{e(raw[:4000])}</pre></details>')
+               f'<pre class="nraw">{clip(raw, 4000)}</pre></details>')
     return "".join(out)
 
 
@@ -414,7 +429,8 @@ border-radius:6px;padding:7px 8px;font:inherit}
 input:focus,select:focus{outline:2px solid var(--accent);outline-offset:-1px}
 button{background:var(--accent);color:#05121f;border:0;border-radius:6px;padding:8px 12px;
 font:600 13px/1 inherit;cursor:pointer}
-button.sec{background:var(--chip);color:var(--fg);border:1px solid var(--line)}
+button.sec,a.btn{background:var(--chip);color:var(--fg);border:1px solid var(--line)}
+a.btn{border-radius:6px;padding:8px 12px;font:600 13px/1 inherit;text-decoration:none}
 .row{display:flex;gap:8px;margin-top:10px}
 table{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
 col.c-id{width:23%}col.c-ty{width:10%}col.c-mf{width:14%}col.c-ca{width:12%}
@@ -482,14 +498,13 @@ def render(rows_page, total, q, facets, meta, page, src_label):
 <title>Argus search</title><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>{PAGE_CSS}</style>
 <header><h1>Argus</h1>
-<span class="meta">{total:,} matching &middot; {meta.get('record_count','?')} total &middot;
+<span class="meta">{total:,} matching &middot; {e(meta.get('record_count','?'))} total &middot;
 source: {e(src_label)} &middot; exported {e(meta.get('exported_at','?'))}</span>
 <span class="meta">local only &middot; nothing leaves this machine</span></header>
 <div class="wrap"><aside><form method="get">
 <fieldset><legend>text</legend>
 <input name="q" value="{e(q.get('q',''))}" placeholder="identifier, model, notes...">
-<div class="row"><button>Search</button><a class="sec" href="/" style="text-decoration:none">
-<button type="button" class="sec">Reset</button></a></div></fieldset>
+<div class="row"><button>Search</button><a class="btn" href="/">Reset</a></div></fieldset>
 <fieldset><legend>manufacturer</legend>
 <input name="manufacturer" list="mfrs" value="{e(q.get('manufacturer',''))}" placeholder="e.g. axon">
 </fieldset>
@@ -499,6 +514,11 @@ source: {e(src_label)} &middot; exported {e(meta.get('exported_at','?'))}</span>
         s = " selected" if norm(str(q.get("cmin") or "")) == v else ""
         parts.append(f'<option value="{v}"{s}>{v or "any"}</option>')
     parts.append("</select></fieldset>")
+    # Facets are links, not form fields; carry the active ones through a
+    # Search submit so typing a query does not silently drop them.
+    for f in FACETS:
+        if norm(q.get(f)):
+            parts.append(f'<input type="hidden" name="{f}" value="{e(q[f])}">')
     for f in FACETS:
         parts.append(f'<fieldset class="facet"><legend>{f.replace("_"," ")}</legend>')
         for val, n in facets[f][:14]:
@@ -525,7 +545,7 @@ source: {e(src_label)} &middot; exported {e(meta.get('exported_at','?'))}</span>
             desc = norm(r.get("description")) or norm(r.get("model"))
             parts.append(
                 f"<tr><td><code>{e(r.get('identifier'))}</code>"
-                + (f'<div class="meta">{e(desc[:110])}</div>' if desc else "")
+                + (f'<div class="meta">{clip(desc, 110)}</div>' if desc else "")
                 + f"</td><td><span class=\"chip\">{e(r.get('identifier_type'))}</span></td>"
                 f"<td>{e(r.get('manufacturer'))}</td>"
                 f"<td>{e(r.get('device_category'))}</td>"
@@ -533,7 +553,7 @@ source: {e(src_label)} &middot; exported {e(meta.get('exported_at','?'))}</span>
                 "<td><details><summary>source</summary><div class=\"prov\">"
                 f"<div><b>source_type</b> {e(r.get('source_type'))}</div>"
                 f"<div><b>source_url</b> {linkify(r.get('source_url'))}</div>"
-                f"<div><b>excerpt</b> {e(norm(r.get('source_excerpt'))[:400])}</div>"
+                f"<div><b>excerpt</b> {clip(norm(r.get('source_excerpt')), 400)}</div>"
                 f"<div><b>geographic_scope</b> {e(r.get('geographic_scope')) or '<i>null</i>'}</div>"
                 f"<div><b>first_seen</b> {e(r.get('first_seen'))} &middot; "
                 f"<b>last_verified</b> {e(r.get('last_verified'))}</div>"
@@ -548,10 +568,10 @@ source: {e(src_label)} &middot; exported {e(meta.get('exported_at','?'))}</span>
                 return query_href(cur)
             parts.append('<div class="pager">')
             if page > 1:
-                parts.append(f'<a href="{pg(page-1)}"><button type="button" class="sec">Prev</button></a>')
+                parts.append(f'<a class="btn" href="{pg(page-1)}">Prev</a>')
             parts.append(f'<span class="meta">page {page} of {pages:,}</span>')
             if page < pages:
-                parts.append(f'<a href="{pg(page+1)}"><button type="button" class="sec">Next</button></a>')
+                parts.append(f'<a class="btn" href="{pg(page+1)}">Next</a>')
             parts.append("</div>")
     parts.append("</main></div>")
     return "".join(parts)
@@ -560,6 +580,40 @@ source: {e(src_label)} &middot; exported {e(meta.get('exported_at','?'))}</span>
 # --------------------------------------------------------------------------
 # Server
 # --------------------------------------------------------------------------
+
+def clamp_page(raw, total: int) -> int:
+    """Page number from the query, kept inside 1..last page. A page past the
+    end (a bookmark, or a filter tightened from page 9) shows the last page
+    rather than an empty table that reads as "no rows match"."""
+    last = max(1, (total + PAGE_SIZE - 1) // PAGE_SIZE)
+    try:
+        page = int(raw or 1)
+    except ValueError:
+        page = 1
+    return min(max(1, page), last)
+
+
+def _hostport(host: str, port: int) -> str:
+    return f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
+
+
+def browser_url(host: str, port: int) -> str:
+    return f"http://{_hostport(host, port)}"
+
+
+def allowed_hosts_for(host: str, port: int, extra: list[str]) -> set[str]:
+    """Every Host header a legitimate browser may send for this bind.
+
+    A wildcard bind (0.0.0.0, ::) has no single name clients will use, so the
+    names to accept must be given with --allow-host. Lowercased because
+    _host_ok() lowercases the header it compares.
+    """
+    names = {host.lower(), "localhost", "127.0.0.1", "::1"} | {x.lower() for x in extra}
+    out = {_hostport(n, port) for n in names}
+    if port == 80:                       # browsers omit the default port
+        out |= {f"[{n}]" if ":" in n else n for n in names}
+    return out
+
 
 class Handler(BaseHTTPRequestHandler):
     rows: list[dict] = []
@@ -596,19 +650,10 @@ class Handler(BaseHTTPRequestHandler):
         if not self._host_ok():
             body = (b"Rejected: unexpected Host header.\n"
                     b"This server answers only on its bound address, to prevent "
-                    b"DNS-rebinding reads from a website you are visiting.\n")
-            self.send_response(421)          # Misdirected Request
-            self.send_header("Content-Type", "text/plain; charset=utf-8")
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-            return
+                    b"DNS-rebinding reads from a website you are visiting.\n"
+                    b"To serve another name, restart with --allow-host NAME.\n")
+            return self._send(body, "text/plain; charset=utf-8", 421)  # Misdirected Request
         u = urlparse(self.path)
-        if u.path == "/datalist":
-            body = ("<datalist id=\"mfrs\">" +
-                    "".join(f"<option value=\"{e(m)}\">" for m in self.mfr_list[:800]) +
-                    "</datalist>").encode()
-            return self._send(body, "text/html; charset=utf-8")
         if u.path == "/api":
             qs = parse_qs(u.query)
             q = {k: v[0] for k, v in qs.items()}
@@ -620,15 +665,10 @@ class Handler(BaseHTTPRequestHandler):
         q = {k: v[0] for k, v in qs.items()}
         cq = self._coerce(q)
         res = search(self.rows, cq)
-        try:
-            page = max(1, int(q.get("page", 1)))
-        except ValueError:
-            page = 1
+        page = clamp_page(q.get("page"), len(res))
         start = (page - 1) * PAGE_SIZE
         body = render(res[start:start + PAGE_SIZE], len(res), q,
                       facet_counts(res), self.meta, page, self.src_label)
-        body = body.replace("</aside>", '</aside>').replace(
-            "<datalist", "<datalist")  # placeholder keeps structure explicit
         body += ("<datalist id=\"mfrs\">" +
                  "".join(f"<option value=\"{e(m)}\">" for m in self.mfr_list[:800]) +
                  "</datalist>")
@@ -668,6 +708,9 @@ def main() -> int:
     ap.add_argument("--port", type=int, default=8787)
     ap.add_argument("--host", default="127.0.0.1",
                     help="bind address; anything other than 127.0.0.1 exposes the UI")
+    ap.add_argument("--allow-host", action="append", default=[], metavar="NAME",
+                    help="extra host name or address browsers will use to reach a "
+                         "non-loopback bind (repeatable), e.g. the machine's LAN IP")
     ap.add_argument("--no-browser", action="store_true")
     a = ap.parse_args()
 
@@ -697,16 +740,14 @@ def main() -> int:
               f"         Argus is a surveillance-detection database; a shared instance\n"
               f"         accumulates a record of who searched which identifiers.\n", file=sys.stderr)
 
-    # Every spelling of the bound address a legitimate browser may send.
-    Handler.allowed_hosts = {
-        f"{a.host}:{a.port}", f"localhost:{a.port}",
-        f"127.0.0.1:{a.port}", f"[::1]:{a.port}",
-    }
-    if a.port == 80:
-        Handler.allowed_hosts |= {a.host, "localhost", "127.0.0.1"}
-
-    srv = ThreadingHTTPServer((a.host, a.port), Handler)
-    url = f"http://{a.host}:{a.port}"
+    server_cls = ThreadingHTTPServer
+    if ":" in a.host:                    # an IPv6 address needs an IPv6 socket
+        class server_cls(ThreadingHTTPServer):
+            address_family = socket.AF_INET6
+    srv = server_cls((a.host, a.port), Handler)
+    port = srv.server_address[1]         # the real port, also under --port 0
+    Handler.allowed_hosts = allowed_hosts_for(a.host, port, a.allow_host)
+    url = browser_url(a.host, port)
     print(f"Argus GUI  {len(rows):,} rows from {label}\n{url}   (ctrl-c to stop)")
     if not a.no_browser:
         threading.Timer(0.6, lambda: webbrowser.open(url)).start()

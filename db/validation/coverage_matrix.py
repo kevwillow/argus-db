@@ -437,7 +437,8 @@ class CoverageMatrixReport:
 
 
 def _connect(db_path: Path) -> sqlite3.Connection:
-    conn = sqlite3.connect(db_path)
+    # mode=ro: a missing path fails instead of leaving a 0-byte DB behind.
+    conn = sqlite3.connect(Path(db_path).resolve().as_uri() + "?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA query_only = ON")  # §11 #6 attestation: no writes possible
     return conn
@@ -640,10 +641,13 @@ def mac_range_size(identifier: str) -> int:
 
     A `mac_range` identifier is a hex-prefix like ``10:63:a3:1`` (28-bit OUI-M)
     or ``00:50:c2:2a:5`` (36-bit OUI-S). The expansion size is ``2^(48-nbits)``
-    where ``nbits = 4 * (count of hex chars without colons)``.
+    where ``nbits = 4 * (count of hex chars without colons)``. Most rows use
+    the CIDR form ``c8:5c:e2:7/28``, where nbits is the prefix length.
     """
-    hex_chars = identifier.replace(":", "")
-    nbits = len(hex_chars) * 4
+    if "/" in identifier:                # CIDR form, e.g. c8:5c:e2:7/28
+        nbits = int(identifier.rsplit("/", 1)[1])
+    else:
+        nbits = len(identifier.replace(":", "")) * 4
     if nbits >= 48:
         return 1
     return 1 << (48 - nbits)

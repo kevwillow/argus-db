@@ -50,7 +50,8 @@ def argus_record_id(identifier_type: str, normalized_identifier: str) -> str:
     normalized_identifier:
         Per §4.3 normalization (MAC `aa:bb:cc:dd:ee:ff` lowercase
         colon-separated, OUI `aa:bb:cc` lowercase, UUID lowercase 8-4-4-4-12,
-        SSIDs exact-as-broadcast). Lowercased + stripped before hashing.
+        SSIDs exact-as-broadcast). Hashed verbatim: the caller normalizes,
+        and SSIDs must keep their case.
 
     Returns
     -------

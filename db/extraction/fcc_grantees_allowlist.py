@@ -93,7 +93,8 @@ def _is_stop_listed(matched_id: str) -> tuple[bool, str]:
 @lru_cache(maxsize=1)
 def _grantee_prefix_set(db_path: str) -> frozenset[str]:
     """Load the unique grantee_code set from argus.db (cached)."""
-    conn = sqlite3.connect(db_path)
+    # mode=ro: a missing path fails instead of leaving a 0-byte DB behind.
+    conn = sqlite3.connect(Path(db_path).resolve().as_uri() + "?mode=ro", uri=True)
     try:
         cur = conn.cursor()
         cur.execute("SELECT DISTINCT grantee_code FROM fcc_grantees")
@@ -116,7 +117,8 @@ def _grantee_name_for_prefix(db_path: str, prefix: str) -> str | None:
     Used by SAR-7 #3 to compare grantee-of-record against the vendor named
     in the surrounding prose context.
     """
-    conn = sqlite3.connect(db_path)
+    # mode=ro: a missing path fails instead of leaving a 0-byte DB behind.
+    conn = sqlite3.connect(Path(db_path).resolve().as_uri() + "?mode=ro", uri=True)
     try:
         cur = conn.cursor()
         cur.execute(

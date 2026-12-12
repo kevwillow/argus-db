@@ -293,7 +293,9 @@ def test_explicit_missing_db_path_hard_fails_status(
     assert proc.returncode == 1, (proc.returncode, proc.stdout, proc.stderr)
     assert f"argus_cli: database not found at {missing_db}" in proc.stderr, \
         proc.stderr
-    assert "python3 -m db.init_db" in proc.stderr, proc.stderr
+    # Points a public clone at data it actually has, not at an empty schema.
+    assert "--source exports" in proc.stderr, proc.stderr
+    assert "db.init_db" not in proc.stderr, proc.stderr
     # Not one byte of export data was served in its place.
     assert proc.stdout.strip() == "", proc.stdout
     assert "shipped exports" not in proc.stdout + proc.stderr
@@ -566,7 +568,9 @@ def test_source_db_hard_fails_without_a_db_status(
     assert proc.returncode != 0, proc.stdout
     assert proc.returncode == 1, proc.returncode
     assert "database not found at" in proc.stderr, proc.stderr
-    assert "python3 -m db.init_db" in proc.stderr, proc.stderr
+    # Points a public clone at data it actually has, not at an empty schema.
+    assert "--source exports" in proc.stderr, proc.stderr
+    assert "db.init_db" not in proc.stderr, proc.stderr
     # It did not quietly serve export data instead.
     assert "shipped exports" not in proc.stdout, proc.stdout
     assert proc.stdout.strip() == "", proc.stdout
@@ -980,11 +984,10 @@ def test_db_path_query_output_is_unchanged() -> None:
     # is exactly why an exports-mode miss must qualify its "No records".
     assert "2 OUI parent match(es) (e4:aa:ea):" in proc.stdout, proc.stdout
     assert "id=22770 type=oui" in proc.stdout, proc.stdout
-    # ...and the CLI does not *say* 22770 is superseded: the OUI arm's SELECT
-    # omits the superseded_by column, so _print_identifier_row's
-    # `"superseded_by" in r.keys()` guard suppresses the line. Pinned as
-    # observed behaviour of the untouched DB path.
-    assert "superseded_by=" not in proc.stdout, proc.stdout
+    # ...and the CLI says 22770 is superseded. The OUI arm's SELECT used to
+    # omit superseded_by, so a withdrawn parent printed as if current (blind
+    # review, 2026-12-12).
+    assert "superseded_by=22828" in proc.stdout, proc.stdout
 
 
 @pytest.mark.canonical_db
