@@ -141,12 +141,7 @@ Argus's identifier rows derive from public upstream sources (IEEE OUI registry, 
 
 Per-source ingest discipline, confidence bands, and the promotion-gate hard rule are documented in [METHODOLOGY.md](METHODOLOGY.md) §3 (sources hierarchy), §5 (confidence model), and §7 (provenance discipline). Per-source license posture is at [CREDITS.md](../../CREDITS.md).
 
-The source families that ship pinned dependency files:
-
-```sh
-pip install -r requirements-vendor-docs.txt   # vendor-companion-app static-analysis ingest
-pip install -r requirements-wigle.txt         # WiGLE planning state (currently inert; awaits operator-side WiGLE quota grant)
-```
+The repository ships no pinned dependency files for the source loaders. Each loader's imports name the packages it needs.
 
 There is no single "load all sources" command. Source-loading is per-source per-runbook, since most sources require operator decisions (which OUIs to ingest, which FCC grantee filters to apply, etc.). Regenerating from upstream is a separate research project rather than a setup step, and it is not a supported way to obtain the canonical row set. For a first-time user the exports under `exports/` are the intended entry point (§3), not the database.
 
@@ -214,9 +209,9 @@ For the canonical Lynceus integration shape (file paths, refresh cadence, `sever
 
 ## §10. Common gotchas
 
-- **README.md Quickstart references `requirements.txt`** which does not exist at the repo root. The two pinned-dependency files (`requirements-vendor-docs.txt`, `requirements-wigle.txt`) are domain-specific (vendor-app static analysis + WiGLE planning) and are not required for the read-path or for export regeneration. If you hit a `pip install -r requirements.txt` failure, skip that step; the read-path in §3 requires no install.
-- **Migration count grows per release**: at v1.0.0 there were 19 migrations; at v1.5.0 there were 27; at v1.6.2 there are 30 (32 `.sql` files; two slots: `0026`/`0026a` and `0029_cp36_identifiers_source_type_enum_parity`/`0029_cp36_j5_proxy_relabel` carry two files apiece). Migration numbering is sequential and append-only; older migrations don't change.
-- **`identifier_type` and `device_category` enums are CHECK-constrained**: 58 `identifier_type` values and 17 `device_category` values (CHECK-enum cardinality) as of v1.6.2. Adding new values requires a rebuild-pattern migration; see [BIBLE_AMENDMENTS.md](BIBLE_AMENDMENTS.md) Correction Pass entries (CP13/CP14/CP20/CP28/CP29/CP31/CP33/CP34/CP37) for the canonical examples. (Convention, per the README/SETUP stats discipline: these documents quote CHECK-enum cardinality, not populated cardinality; live populated counts at the v1.6.2 anchor were 49 / 16.)
+- **No install is needed for the read path.** `argus_cli.py`, `argus_gui.py` and the exports use the standard library only.
+- **Migrations are history, not a rebuild route** (§4). `db/migrations/` holds 62 `.sql` files; slots `0026` and `0029` carry two files apiece. Numbering is sequential and append-only; older migrations don't change.
+- **`identifier_type` and `device_category` enums are CHECK-constrained**: 58 `identifier_type` values and 20 `device_category` values (CHECK-enum cardinality) in `db/schema.sql`. Adding new values requires a rebuild-pattern migration; see [BIBLE_AMENDMENTS.md](BIBLE_AMENDMENTS.md) Correction Pass entries (CP13/CP14/CP20/CP28/CP29/CP31/CP33/CP34/CP37) for the canonical examples. (Convention, per the README/SETUP stats discipline: these documents quote CHECK-enum cardinality, not populated cardinality; live populated counts at the v1.6.2 anchor were 49 / 16.)
 - **Active vs total identifiers**: the `superseded_by` column tracks soft-deletes. Active rows are `superseded_by IS NULL`. Total = 41,890; active = 41,508; the gap (382 rows) is the post-MAC-217 tri-semantic mix: 342 successor-pointer demotes + 40 self-loop demotes (4 pre-MAC-217 PII self-loops + 36 MAC-291 §11 #1 strip self-loops). See [`docs/engineering/DATA_DICTIONARY.md`](DATA_DICTIONARY.md) §3.4.1.
 
 ---

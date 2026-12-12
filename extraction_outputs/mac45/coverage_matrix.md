@@ -16,23 +16,31 @@ Read-only pass. No identifier mutations. §8.3 dedup is closed at Step-5 (MAC-42
 
 ## §6.1 Coverage matrix (rows × cols)
 
-Rows = `device_category` enum (12 values, migration 0001 verbatim). Cols = `identifier_type` enum (27 values: 9 from migration 0001 + 3 from migration 0009 / CP13 — `ble_local_name`, `ble_characteristic`, `product_family_codename` — Wave G structural fidelity, all DROPPED-class for Lynceus + CP16 cluster from migrations 0011/0013/0014: 3 MAP — `ble_manufacturer_id`, `drone_id_prefix`, `wifi_aware_service_name` — and 40 DROPPED). Cells show `n` only; per-source-type breakdown + confidence distribution in the cell-detail table below.
+Rows = `device_category` enum (20 values). Cols = `identifier_type` enum (58 values). Both match the `identifiers` CHECK constraints in `db/schema.sql`. Cells show `n` only; per-source-type breakdown + confidence distribution in the cell-detail table below.
 
-| device_category \ identifier_type | oui | mac | mac_range | bssid | ssid_exact | ssid_pattern | ble_uuid | ble_service | device_fingerprint | ble_local_name | ble_characteristic | product_family_codename | ble_manufacturer_id | drone_id_prefix | wifi_aware_service_name | icao_24bit_address | rf_channel | burst_cadence_ms | bandwidth_mhz | device_class_id | rf_burst_duration | rf_protocol_constant | wifi_ie_element_id | bluetooth_le_pdu_type | wifi_frame_control_subtype | wifi_nan_param_signature | alpr_model | **row total** |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `alpr` | 41 | 4 | 2 | . | . | 6 | . | 2 | . | 8 | 2 | 20 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | 11 | **96** |
-| `imsi_catcher` | 1 | . | 6 | . | . | 2 | . | . | . | . | . | 4 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | **13** |
-| `body_cam` | 7 | . | 2 | . | . | 3 | 1 | 1 | . | 5 | 4 | 6 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | **29** |
-| `police_radio` | 11 | . | . | . | . | 1 | . | . | . | 1 | 2 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | **15** |
-| `drone` | 26 | . | 6 | . | . | 7 | . | . | . | . | . | 41 | . | 427 | 1 | . | 24 | . | 3 | 50 | 1 | 5 | . | . | . | . | . | **591** |
-| `gunshot_detect` | 1 | . | . | . | 2 | . | . | 5 | . | 4 | 1 | 1 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | **14** |
-| `hacking_tool` | 2 | . | 1 | . | 1 | 7 | . | . | 1 | 14 | 5 | 34 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | **65** |
-| `covert_cam` | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | **0** |
-| `gps_tracker` | 1 | . | . | . | . | . | . | . | . | 6 | . | 1 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | **8** |
-| `face_recog` | . | . | . | . | . | . | . | . | . | . | . | 25 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | **25** |
-| `drone_detect` | 1 | . | 9 | . | . | . | . | . | . | . | . | 14 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | **24** |
-| `unknown` | 342 | . | 17779 | . | . | 6 | 652 | . | . | . | . | 5 | 3965 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | **22749** |
-| **col total** | **433** | **4** | **17805** | . | **3** | **32** | **653** | **8** | **1** | **38** | **14** | **151** | **3965** | **427** | **1** | . | **24** | . | **3** | **50** | **1** | **5** | . | . | . | . | **11** | **23629** |
+| device_category \ identifier_type | oui | mac | mac_range | bssid | ssid_exact | ssid_pattern | ble_uuid | ble_service | device_fingerprint | ble_local_name | ble_characteristic | product_family_codename | ble_manufacturer_id | drone_id_prefix | wifi_aware_service_name | icao_24bit_address | rf_channel | burst_cadence_ms | bandwidth_mhz | device_class_id | rf_burst_duration | rf_protocol_constant | wifi_ie_element_id | bluetooth_le_pdu_type | wifi_frame_control_subtype | wifi_nan_param_signature | alpr_model | ble_protocol_byte_table | ble_service_uuid | ble_company_id | frequency_band | ble_protocol_byte | operator_profile | x509_cert_sha256_prefix | ble_adv_interval | ble_payload_offset | firmware_sha256_hash | network_endpoint | firmware_image_variant | qualcomm_chip_format_id | firmware_branded_string | asdstan_message_type | asdstan_enum_value | dji_protocol_struct_format | gpt_partition_uuid | chipset_codename | firmware_build_string | firmware_build_uuid | windows_installer_productcode_vendor_registered | windows_com_clsid_vendor_registered | vendor_document_uuid_cloud_reference | vendor_controlled_hostname | vendor_cloud_endpoint_url | vendor_controlled_hostname_deprecated | fcc_grantee_code | equipment_class_code | imei_tac | network_discovery_protocol_pattern | **row total** |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `alpr` | 41 | 4 | 2 | . | . | 6 | . | 2 | . | 8 | 2 | 20 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | 11 | . | . | . | . | . | 3 | 3 | . | . | 4 | 23 | 1 | 1 | 1 | . | . | . | 3 | . | 2 | 1 | . | . | . | 57 | . | . | 6 | 1 | . | . | **202** |
+| `imsi_catcher` | 1 | . | 6 | . | . | 2 | . | . | . | . | . | 4 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | 4 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | 19 | . | . | . | **36** |
+| `body_cam` | 7 | . | 2 | . | . | 3 | 1 | 1 | . | 5 | 4 | 6 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | 2 | . | . | . | . | . | . | . | . | 1 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | 1 | . | 19 | 6 | . | . | **58** |
+| `police_radio` | 11 | . | . | . | . | 1 | . | . | . | 1 | 2 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | 1 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | 509 | . | . | 7 | . | . | . | **532** |
+| `drone` | 26 | . | 6 | . | . | 7 | . | . | . | . | . | 41 | . | 427 | 1 | . | 24 | . | 3 | 50 | 1 | 5 | . | . | . | . | . | . | 1 | 1 | . | . | . | . | . | . | . | . | . | . | . | 7 | 18 | 2 | . | 1 | . | . | . | 1 | 1 | 320 | . | . | 11 | . | . | . | **954** |
+| `gunshot_detect` | 1 | . | . | . | 2 | . | . | 5 | . | 4 | 1 | 1 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | 1 | . | . | . | . | . | . | . | . | 3 | . | . | . | . | . | . | . | . | . | . | . | . | . | 3 | . | . | 1 | . | . | . | **22** |
+| `hacking_tool` | 2 | . | 1 | . | 1 | 7 | . | . | 1 | 14 | 5 | 34 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | 2 | 1 | . | . | . | 5 | . | . | 13 | 2917 | . | . | 9 | . | . | . | . | . | . | . | . | . | . | 440 | . | . | 2 | . | . | 4 | **3458** |
+| `covert_cam` | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | **0** |
+| `gps_tracker` | 1 | . | . | . | . | . | . | . | . | 6 | . | 1 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | 53 | . | 3 | . | . | . | . | . | . | 102 | . | . | . | . | . | . | . | . | . | . | . | . | . | 5 | . | . | 10 | . | . | . | **181** |
+| `face_recog` | . | . | . | . | . | . | . | . | . | . | . | 25 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | 202 | . | . | . | . | 2 | . | 5 | . | . | . | . | . | 2 | . | . | . | . | 229 | 1 | . | 1 | . | . | . | **467** |
+| `drone_detect` | 1 | . | 9 | . | . | . | . | . | . | . | . | 14 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | 4 | . | . | 4 | . | . | . | 157 | . | . | 2 | . | . | . | . | . | . | . | . | . | . | 12 | . | . | 5 | . | . | . | **208** |
+| `unknown` | 342 | . | 17779 | . | . | 6 | 652 | . | . | . | . | 5 | 3965 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | 16 | 4 | 7 | . | 4 | . | . | 2 | 1 | . | 272 | . | . | 1 | . | . | . | . | 39 | 2 | . | 1 | . | . | 11487 | 1 | 565 | 75 | 675 | . | . | **35901** |
+| `automotive_telematics` | 18 | . | 2 | . | . | . | 7 | . | . | . | . | 4 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | 18 | . | . | . | . | . | . | 268 | . | . | 1 | . | . | . | . | 1 | . | . | . | . | . | 29 | . | . | 12 | . | . | . | **360** |
+| `cctv_camera` | 199 | . | 12 | . | . | 13 | 3 | . | . | 3 | 3 | 73 | 2 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | 2 | . | 3 | . | . | 1 | . | . | 863 | 28 | . | . | 116 | . | . | . | . | 93 | 15 | . | 2 | . | . | 1355 | . | 4 | 42 | . | . | 7 | **2839** |
+| `persistent_surveillance` | 4 | . | 8 | . | . | . | . | . | . | . | . | 1 | . | . | . | 2 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | 40 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | 1 | . | . | . | **56** |
+| `through_wall_radar` | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | 1 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | 4 | . | . | . | **5** |
+| `network_surveillance` | . | . | . | . | . | . | . | . | 5 | . | . | 17 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | 40 | . | . | . | . | . | . | 7 | . | . | . | . | . | . | . | . | . | . | 331 | . | . | . | . | . | . | **400** |
+| `bluetooth_tracker` | . | . | . | . | . | . | 2 | . | . | 2 | 3 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | 43 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | 3 | . | . | . | **53** |
+| `smart_lock` | 7 | . | 1 | . | . | . | 2 | . | . | . | . | . | 2 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | 58 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | **70** |
+| `smart_home_hub` | 2 | . | . | . | . | 2 | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | . | **4** |
+| **col total** | **663** | **4** | **17828** | . | **3** | **47** | **667** | **8** | **6** | **43** | **20** | **246** | **3969** | **427** | **1** | **2** | **24** | . | **3** | **50** | **1** | **5** | . | . | . | . | **11** | **16** | **167** | **9** | **32** | **4** | **3** | **255** | **2** | **1** | **880** | **3812** | **3** | **1** | **142** | **7** | **18** | **2** | **3** | **134** | **21** | **1** | **3** | **1** | **1** | **14777** | **3** | **569** | **218** | **682** | . | **11** | **45806** |
 
 ### Non-empty cell detail
 
@@ -47,10 +55,25 @@ Rows = `device_category` enum (12 values, migration 0001 verbatim). Cols = `iden
 | `alpr` | `ble_characteristic` | 2 | manufacturer_app=2 | 87 | 87 | 87.0 | 534, 536 |
 | `alpr` | `product_family_codename` | 20 | crowdsourced=7, judicial_filing=1, manufacturer_app=12 | 0 | 92 | 92.0 | 540, 541, 544, 545, 546, 547, 548, 549 … +12 |
 | `alpr` | `alpr_model` | 11 | crowdsourced=11 | 85 | 85 | 85 | 22885, 22886, 22887, 22888, 22889, 22890, 22891, 22892 … +3 |
+| `alpr` | `operator_profile` | 3 | crowdsourced=3 | 85 | 85 | 85 | 22896, 22897, 22898 |
+| `alpr` | `x509_cert_sha256_prefix` | 3 | crowdsourced=3 | 85 | 85 | 85 | 22912, 22913, 22914 |
+| `alpr` | `firmware_sha256_hash` | 4 | crowdsourced=4 | 85 | 85 | 85.0 | 22905, 22906, 22907, 22911 |
+| `alpr` | `network_endpoint` | 23 | crowdsourced=1, manufacturer_app=22 | 70 | 85 | 70 | 22915, 44271, 44272, 44273, 44274, 44275, 44276, 44277 … +15 |
+| `alpr` | `firmware_image_variant` | 1 | crowdsourced=1 | 85 | 85 | 85 | 22916 |
+| `alpr` | `qualcomm_chip_format_id` | 1 | crowdsourced=1 | 85 | 85 | 85 | 22917 |
+| `alpr` | `firmware_branded_string` | 1 | crowdsourced=1 | 85 | 85 | 85 | 22918 |
+| `alpr` | `gpt_partition_uuid` | 3 | crowdsourced=3 | 85 | 85 | 85 | 22997, 22998, 22999 |
+| `alpr` | `firmware_build_string` | 2 | crowdsourced=2 | 85 | 85 | 85.0 | 23039, 23040 |
+| `alpr` | `firmware_build_uuid` | 1 | crowdsourced=1 | 85 | 85 | 85 | 23041 |
+| `alpr` | `vendor_controlled_hostname` | 57 | academic=2, manufacturer_app=16, primary_registry=39 | 70 | 95 | 90 | 23106, 23107, 23108, 23109, 23110, 23111, 28127, 28131 … +49 |
+| `alpr` | `fcc_grantee_code` | 6 | primary_registry=4, regulatory=2 | 85 | 90 | 85.0 | 42865, 42866, 44457, 44458, 44459, 44657 |
+| `alpr` | `equipment_class_code` | 1 | regulatory=1 | 75 | 75 | 75 | 44462 |
 | `imsi_catcher` | `oui` | 1 | primary_registry=1 | 80 | 80 | 80 | 42718 |
 | `imsi_catcher` | `mac_range` | 6 | primary_registry=6 | 85 | 85 | 85.0 | 42850, 42851, 42852, 42857, 42858, 42859 |
 | `imsi_catcher` | `ssid_pattern` | 2 | crowdsourced=2 | 75 | 75 | 75.0 | 44713, 44714 |
 | `imsi_catcher` | `product_family_codename` | 4 | judicial_filing=4 | 0 | 75 | 75.0 | 38453, 38492, 38503, 42970 |
+| `imsi_catcher` | `frequency_band` | 4 | crowdsourced=4 | 65 | 65 | 65.0 | 22881, 22882, 22883, 22884 |
+| `imsi_catcher` | `fcc_grantee_code` | 19 | regulatory=19 | 0 | 0 | 0 | 42917, 42929, 42930, 42931, 42933, 42934, 42936, 42937 … +11 |
 | `body_cam` | `oui` | 7 | primary_registry=7 | 75 | 90 | 80 | 450, 42716, 42717, 42720, 42777, 44634, 44635 |
 | `body_cam` | `mac_range` | 2 | primary_registry=2 | 85 | 85 | 85.0 | 42846, 42854 |
 | `body_cam` | `ssid_pattern` | 3 | crowdsourced=3 | 75 | 75 | 75 | 44712, 44716, 44717 |
@@ -59,10 +82,18 @@ Rows = `device_category` enum (12 values, migration 0001 verbatim). Cols = `iden
 | `body_cam` | `ble_local_name` | 5 | crowdsourced=5 | 85 | 85 | 85 | 35611, 35612, 35613, 35616, 35617 |
 | `body_cam` | `ble_characteristic` | 4 | manufacturer_app=4 | 70 | 87 | 70.0 | 538, 44499, 44500, 44501 |
 | `body_cam` | `product_family_codename` | 6 | judicial_filing=6 | 0 | 75 | 37.5 | 38442, 38446, 38450, 42962, 42963, 42985 |
+| `body_cam` | `ble_service_uuid` | 2 | manufacturer_app=2 | 70 | 70 | 70.0 | 44497, 44498 |
+| `body_cam` | `network_endpoint` | 1 | regulatory=1 | 0 | 0 | 0 | 43100 |
+| `body_cam` | `vendor_cloud_endpoint_url` | 1 | regulatory=1 | 0 | 0 | 0 | 43101 |
+| `body_cam` | `fcc_grantee_code` | 19 | regulatory=19 | 0 | 90 | 0 | 42861, 42863, 42864, 42867, 42879, 42887, 42903, 42919 … +11 |
+| `body_cam` | `equipment_class_code` | 6 | regulatory=6 | 45 | 55 | 47.5 | 42639, 42640, 42641, 42642, 42643, 42644 |
 | `police_radio` | `oui` | 11 | primary_registry=11 | 80 | 90 | 90 | 413, 414, 418, 427, 441, 442, 461, 462 … +3 |
 | `police_radio` | `ssid_pattern` | 1 | crowdsourced=1 | 75 | 75 | 75 | 44715 |
 | `police_radio` | `ble_local_name` | 1 | crowdsourced=1 | 85 | 85 | 85 | 35614 |
 | `police_radio` | `ble_characteristic` | 2 | manufacturer_app=2 | 87 | 87 | 87.0 | 23049, 23050 |
+| `police_radio` | `ble_service_uuid` | 1 | manufacturer_app=1 | 87 | 87 | 87 | 23048 |
+| `police_radio` | `vendor_controlled_hostname` | 509 | manufacturer_app=7, primary_registry=502 | 90 | 95 | 90 | 23131, 23132, 23133, 34065, 34066, 34067, 34068, 34069 … +501 |
+| `police_radio` | `fcc_grantee_code` | 7 | regulatory=7 | 0 | 88 | 88 | 42880, 42881, 42882, 42884, 42885, 42888, 42921 |
 | `drone` | `oui` | 26 | crowdsourced=5, primary_registry=21 | 40 | 95 | 85.0 | 416, 421, 423, 424, 431, 432, 435, 436 … +18 |
 | `drone` | `mac_range` | 6 | primary_registry=6 | 85 | 90 | 90.0 | 6883, 8294, 20050, 22118, 42842, 42845 |
 | `drone` | `ssid_pattern` | 7 | inferred=7 | 50 | 50 | 50 | 35598, 35599, 35600, 35601, 35602, 35603, 35604 |
@@ -74,12 +105,26 @@ Rows = `device_category` enum (12 values, migration 0001 verbatim). Cols = `iden
 | `drone` | `device_class_id` | 50 | crowdsourced=49, manufacturer_app=1 | 65 | 85 | 65.0 | 22925, 22926, 22927, 22928, 22929, 22930, 22931, 22932 … +42 |
 | `drone` | `rf_burst_duration` | 1 | crowdsourced=1 | 65 | 65 | 65 | 22920 |
 | `drone` | `rf_protocol_constant` | 5 | crowdsourced=4, manufacturer_app=1 | 65 | 85 | 65 | 22921, 22922, 22923, 22924, 23058 |
+| `drone` | `ble_service_uuid` | 1 | official=1 | 85 | 85 | 85 | 44629 |
+| `drone` | `ble_company_id` | 1 | manufacturer_app=1 | 85 | 85 | 85 | 23052 |
+| `drone` | `asdstan_message_type` | 7 | crowdsourced=7 | 65 | 65 | 65 | 22974, 22975, 22976, 22977, 22978, 22979, 22980 |
+| `drone` | `asdstan_enum_value` | 18 | crowdsourced=14, manufacturer_app=4 | 65 | 85 | 65.0 | 22981, 22982, 22983, 22984, 22985, 22986, 22987, 22988 … +10 |
+| `drone` | `dji_protocol_struct_format` | 2 | crowdsourced=2 | 65 | 65 | 65.0 | 22995, 22996 |
+| `drone` | `chipset_codename` | 1 | manufacturer_doc=1 | 65 | 65 | 65 | 42691 |
+| `drone` | `windows_com_clsid_vendor_registered` | 1 | manufacturer_app=1 | 85 | 85 | 85 | 23060 |
+| `drone` | `vendor_document_uuid_cloud_reference` | 1 | manufacturer_app=1 | 90 | 90 | 90 | 23059 |
+| `drone` | `vendor_controlled_hostname` | 320 | manufacturer_app=11, primary_registry=309 | 90 | 95 | 90.0 | 23064, 23065, 23066, 23067, 23069, 23070, 23071, 23099 … +312 |
+| `drone` | `fcc_grantee_code` | 11 | primary_registry=6, regulatory=5 | 85 | 90 | 85 | 37138, 37142, 37173, 37174, 37175, 37176, 42862, 42871 … +3 |
 | `gunshot_detect` | `oui` | 1 | primary_registry=1 | 95 | 95 | 95 | 417 |
 | `gunshot_detect` | `ssid_exact` | 2 | crowdsourced=2 | 85 | 85 | 85.0 | 22771, 22772 |
 | `gunshot_detect` | `ble_service` | 5 | crowdsourced=5 | 75 | 75 | 75 | 554, 555, 556, 557, 558 |
 | `gunshot_detect` | `ble_local_name` | 4 | crowdsourced=4 | 75 | 85 | 85.0 | 35607, 35608, 35609, 44732 |
 | `gunshot_detect` | `ble_characteristic` | 1 | crowdsourced=1 | 85 | 85 | 85 | 35665 |
 | `gunshot_detect` | `product_family_codename` | 1 | judicial_filing=1 | 0 | 0 | 0 | 42980 |
+| `gunshot_detect` | `ble_service_uuid` | 1 | crowdsourced=1 | 75 | 75 | 75 | 44636 |
+| `gunshot_detect` | `network_endpoint` | 3 | manufacturer_app=3 | 70 | 70 | 70 | 44206, 44207, 44208 |
+| `gunshot_detect` | `vendor_controlled_hostname` | 3 | manufacturer_app=3 | 70 | 70 | 70 | 44203, 44204, 44205 |
+| `gunshot_detect` | `fcc_grantee_code` | 1 | regulatory=1 | 88 | 88 | 88 | 42897 |
 | `hacking_tool` | `oui` | 2 | primary_registry=2 | 80 | 95 | 87.5 | 443, 42729 |
 | `hacking_tool` | `mac_range` | 1 | primary_registry=1 | 90 | 90 | 90 | 20948 |
 | `hacking_tool` | `ssid_exact` | 1 | manufacturer_app=1 | 65 | 65 | 65 | 39544 |
@@ -88,24 +133,123 @@ Rows = `device_category` enum (12 values, migration 0001 verbatim). Cols = `iden
 | `hacking_tool` | `ble_local_name` | 14 | crowdsourced=13, manufacturer_app=1 | 65 | 85 | 75.0 | 35615, 39538, 44733, 44734, 44735, 44736, 44737, 44738 … +6 |
 | `hacking_tool` | `ble_characteristic` | 5 | manufacturer_app=5 | 65 | 65 | 65 | 39532, 39533, 39534, 39535, 39536 |
 | `hacking_tool` | `product_family_codename` | 34 | academic=11, judicial_filing=10, manufacturer_app=12, regulatory=1 | 0 | 80 | 70.0 | 38432, 38434, 38436, 38519, 38522, 38860, 38861, 38884 … +26 |
+| `hacking_tool` | `ble_service_uuid` | 2 | manufacturer_app=2 | 65 | 65 | 65.0 | 39531, 39537 |
+| `hacking_tool` | `ble_company_id` | 1 | primary_registry=1 | 82 | 82 | 82 | 39539 |
+| `hacking_tool` | `x509_cert_sha256_prefix` | 5 | primary_registry=5 | 82 | 82 | 82 | 39553, 39554, 39555, 39556, 39557 |
+| `hacking_tool` | `firmware_sha256_hash` | 13 | academic=12, manufacturer_app=1 | 65 | 80 | 80 | 38887, 39568, 39569, 39570, 39571, 39572, 39573, 39574 … +5 |
+| `hacking_tool` | `network_endpoint` | 2917 | academic=2916, manufacturer_app=1 | 65 | 80 | 80 | 38735, 38736, 38737, 38738, 38739, 38740, 38741, 38742 … +2909 |
+| `hacking_tool` | `firmware_branded_string` | 9 | judicial_filing=6, manufacturer_app=3 | 65 | 75 | 75 | 38429, 38430, 38435, 38523, 38528, 38529, 38886, 39540 … +1 |
+| `hacking_tool` | `vendor_controlled_hostname` | 440 | manufacturer_app=1, primary_registry=439 | 0 | 95 | 90.0 | 23077, 23078, 23126, 23127, 23128, 23129, 23130, 26590 … +432 |
+| `hacking_tool` | `fcc_grantee_code` | 2 | regulatory=2 | 0 | 78 | 39.0 | 39541, 42924 |
+| `hacking_tool` | `network_discovery_protocol_pattern` | 4 | manufacturer_app=4 | 65 | 65 | 65.0 | 39611, 39612, 39617, 41842 |
 | `gps_tracker` | `oui` | 1 | primary_registry=1 | 85 | 85 | 85 | 44612 |
 | `gps_tracker` | `ble_local_name` | 6 | crowdsourced=1, manufacturer_app=5 | 50 | 85 | 50.0 | 35670, 44613, 44614, 44615, 44616, 44617 |
 | `gps_tracker` | `product_family_codename` | 1 | crowdsourced=1 | 75 | 75 | 75 | 35837 |
+| `gps_tracker` | `ble_service_uuid` | 53 | manufacturer_app=53 | 75 | 75 | 75 | 44559, 44560, 44561, 44562, 44563, 44564, 44565, 44566 … +45 |
+| `gps_tracker` | `frequency_band` | 3 | crowdsourced=3 | 75 | 75 | 75 | 35797, 35798, 35799 |
+| `gps_tracker` | `network_endpoint` | 102 | primary_registry=102 | 95 | 95 | 95.0 | 36486, 36487, 36488, 36489, 36490, 36491, 36492, 36493 … +94 |
+| `gps_tracker` | `vendor_controlled_hostname` | 5 | crowdsourced=5 | 75 | 75 | 75 | 35835, 35836, 35838, 35839, 35840 |
+| `gps_tracker` | `fcc_grantee_code` | 10 | crowdsourced=9, regulatory=1 | 0 | 75 | 75.0 | 35757, 35758, 35766, 35767, 35768, 35769, 35770, 35771 … +2 |
 | `face_recog` | `product_family_codename` | 25 | judicial_filing=4, manufacturer_app=21 | 0 | 65 | 65 | 38605, 38606, 38607, 38862, 38863, 39458, 39459, 39607 … +17 |
+| `face_recog` | `x509_cert_sha256_prefix` | 202 | primary_registry=202 | 82 | 82 | 82.0 | 38646, 38647, 38648, 38649, 38650, 38651, 38652, 38653 … +194 |
+| `face_recog` | `firmware_image_variant` | 2 | manufacturer_app=2 | 65 | 65 | 65.0 | 38608, 38609 |
+| `face_recog` | `firmware_branded_string` | 5 | manufacturer_app=5 | 65 | 65 | 65 | 38610, 38864, 38865, 38866, 39622 |
+| `face_recog` | `firmware_build_string` | 2 | manufacturer_app=2 | 65 | 65 | 65.0 | 39462, 42058 |
+| `face_recog` | `vendor_controlled_hostname` | 229 | manufacturer_app=2, primary_registry=227 | 65 | 82 | 82 | 38611, 38612, 38613, 38614, 38615, 38616, 38617, 38618 … +221 |
+| `face_recog` | `vendor_cloud_endpoint_url` | 1 | manufacturer_app=1 | 65 | 65 | 65 | 39461 |
+| `face_recog` | `fcc_grantee_code` | 1 | regulatory=1 | 0 | 0 | 0 | 42960 |
 | `drone_detect` | `oui` | 1 | primary_registry=1 | 80 | 80 | 80 | 42743 |
 | `drone_detect` | `mac_range` | 9 | primary_registry=9 | 85 | 90 | 90 | 10715, 11249, 12970, 13946, 15002, 15695, 17089, 17849 … +1 |
 | `drone_detect` | `product_family_codename` | 14 | judicial_filing=1, manufacturer_app=6, manufacturer_doc=2, procurement=5 | 0 | 92 | 70.0 | 542, 543, 38584, 38585, 38586, 38587, 38595, 38603 … +6 |
+| `drone_detect` | `frequency_band` | 4 | manufacturer_doc=4 | 70 | 70 | 70.0 | 38590, 38591, 38592, 38593 |
+| `drone_detect` | `x509_cert_sha256_prefix` | 4 | primary_registry=4 | 82 | 82 | 82.0 | 38581, 38582, 38583, 39594 |
+| `drone_detect` | `network_endpoint` | 157 | primary_registry=157 | 95 | 95 | 95 | 35841, 35842, 35843, 35844, 35845, 35846, 35847, 35848 … +149 |
+| `drone_detect` | `firmware_branded_string` | 2 | manufacturer_app=2 | 65 | 65 | 65.0 | 38588, 38589 |
+| `drone_detect` | `vendor_controlled_hostname` | 12 | manufacturer_app=1, primary_registry=11 | 65 | 82 | 82.0 | 38577, 38578, 38579, 38580, 38734, 39587, 39588, 39589 … +4 |
+| `drone_detect` | `fcc_grantee_code` | 5 | crowdsourced=4, regulatory=1 | 75 | 88 | 75 | 35740, 35741, 35742, 35743, 42876 |
 | `unknown` | `oui` | 342 | crowdsourced=294, primary_registry=48 | 75 | 95 | 75.0 | 420, 429, 455, 456, 36734, 36735, 36736, 36737 … +334 |
 | `unknown` | `mac_range` | 17779 | crowdsourced=9, inferred=1, primary_registry=17769 | 50 | 85 | 85 | 489, 4951, 4952, 4953, 4954, 4955, 4956, 4957 … +17771 |
 | `unknown` | `ssid_pattern` | 6 | inferred=6 | 50 | 50 | 50.0 | 35591, 35592, 35593, 35594, 35595, 35596 |
 | `unknown` | `ble_uuid` | 652 | primary_registry=652 | 75 | 75 | 75.0 | 37724, 37725, 37726, 37727, 37728, 37729, 37730, 37731 … +644 |
 | `unknown` | `product_family_codename` | 5 | manufacturer_app=2, manufacturer_doc=2, regulatory=1 | 60 | 78 | 65 | 38596, 38597, 38598, 42679, 42680 |
 | `unknown` | `ble_manufacturer_id` | 3965 | primary_registry=3965 | 85 | 95 | 85 | 567, 568, 984, 985, 986, 987, 988, 989 … +3957 |
+| `unknown` | `ble_protocol_byte_table` | 16 | crowdsourced=16 | 65 | 65 | 65.0 | 22847, 22848, 22849, 22850, 22851, 22852, 22853, 22854 … +8 |
+| `unknown` | `ble_service_uuid` | 4 | crowdsourced=3, primary_registry=1 | 65 | 85 | 65.0 | 22878, 44414, 44415, 44433 |
+| `unknown` | `ble_company_id` | 7 | crowdsourced=6, primary_registry=1 | 65 | 95 | 65 | 22842, 22866, 22867, 22868, 22869, 22870, 35776 |
+| `unknown` | `ble_protocol_byte` | 4 | crowdsourced=4 | 65 | 65 | 65.0 | 22843, 22844, 22845, 22846 |
+| `unknown` | `ble_adv_interval` | 2 | crowdsourced=2 | 65 | 65 | 65.0 | 22879, 22880 |
+| `unknown` | `ble_payload_offset` | 1 | crowdsourced=1 | 65 | 65 | 65 | 22863 |
+| `unknown` | `network_endpoint` | 272 | manufacturer_app=13, primary_registry=259 | 65 | 95 | 95.0 | 35998, 35999, 36000, 36001, 36002, 36003, 36004, 36005 … +264 |
+| `unknown` | `firmware_branded_string` | 1 | manufacturer_app=1 | 65 | 65 | 65 | 38601 |
+| `unknown` | `chipset_codename` | 39 | crowdsourced=39 | 85 | 85 | 85 | 23000, 23001, 23002, 23003, 23004, 23005, 23006, 23007 … +31 |
+| `unknown` | `firmware_build_string` | 2 | manufacturer_app=1, manufacturer_doc=1 | 65 | 75 | 70.0 | 38602, 42637 |
+| `unknown` | `windows_installer_productcode_vendor_registered` | 1 | manufacturer_doc=1 | 65 | 65 | 65 | 42638 |
+| `unknown` | `vendor_controlled_hostname` | 11487 | manufacturer_app=604, primary_registry=10883 | 0 | 99 | 85 | 23074, 23075, 23076, 23090, 23091, 23092, 23093, 23094 … +11479 |
+| `unknown` | `vendor_cloud_endpoint_url` | 1 | manufacturer_app=1 | 0 | 0 | 0 | 35441 |
+| `unknown` | `vendor_controlled_hostname_deprecated` | 565 | primary_registry=565 | 87 | 87 | 87 | 23159, 23173, 23175, 23185, 23203, 23215, 23224, 23225 … +557 |
+| `unknown` | `fcc_grantee_code` | 75 | crowdsourced=61, primary_registry=2, regulatory=12 | 0 | 88 | 75 | 35682, 35686, 35690, 35693, 35695, 35707, 35711, 35713 … +67 |
+| `unknown` | `equipment_class_code` | 675 | crowdsourced=619, regulatory=56 | 75 | 75 | 75 | 35683, 35684, 35685, 35687, 35688, 35689, 35691, 35692 … +667 |
+| `automotive_telematics` | `oui` | 18 | crowdsourced=1, primary_registry=17 | 80 | 90 | 80.0 | 422, 425, 426, 452, 453, 454, 35588, 42739 … +10 |
+| `automotive_telematics` | `mac_range` | 2 | primary_registry=2 | 85 | 85 | 85.0 | 42841, 42848 |
+| `automotive_telematics` | `ble_uuid` | 7 | primary_registry=7 | 75 | 75 | 75 | 42986, 42987, 42989, 42990, 42991, 42992, 42996 |
+| `automotive_telematics` | `product_family_codename` | 4 | crowdsourced=4 | 75 | 75 | 75.0 | 35814, 35816, 35818, 35822 |
+| `automotive_telematics` | `frequency_band` | 18 | crowdsourced=18 | 75 | 75 | 75.0 | 35779, 35780, 35781, 35782, 35783, 35784, 35785, 35786 … +10 |
+| `automotive_telematics` | `network_endpoint` | 268 | manufacturer_app=106, primary_registry=162 | 70 | 95 | 95.0 | 36251, 36252, 36253, 36254, 36255, 36256, 36257, 36258 … +260 |
+| `automotive_telematics` | `firmware_branded_string` | 1 | regulatory=1 | 70 | 70 | 70 | 42203 |
+| `automotive_telematics` | `chipset_codename` | 1 | manufacturer_doc=1 | 60 | 60 | 60 | 42693 |
+| `automotive_telematics` | `vendor_controlled_hostname` | 29 | crowdsourced=7, manufacturer_app=22 | 70 | 75 | 70 | 35809, 35813, 35815, 35817, 35819, 35820, 35821, 44228 … +21 |
+| `automotive_telematics` | `fcc_grantee_code` | 12 | crowdsourced=7, primary_registry=2, regulatory=3 | 0 | 88 | 75.0 | 35755, 35756, 35759, 35760, 35774, 42869, 42918, 42922 … +4 |
+| `cctv_camera` | `oui` | 199 | crowdsourced=15, manufacturer_app=2, primary_registry=182 | 75 | 95 | 80 | 415, 428, 433, 434, 448, 459, 460, 35571 … +191 |
+| `cctv_camera` | `mac_range` | 12 | inferred=1, manufacturer_doc=2, primary_registry=9 | 30 | 90 | 85.0 | 470, 491, 9404, 17151, 42707, 42708, 42844, 42849 … +4 |
+| `cctv_camera` | `ssid_pattern` | 13 | crowdsourced=13 | 70 | 75 | 70 | 44618, 44619, 44620, 44621, 44622, 44623, 44624, 44625 … +5 |
+| `cctv_camera` | `ble_uuid` | 3 | primary_registry=3 | 75 | 75 | 75 | 42993, 42994, 42995 |
+| `cctv_camera` | `ble_local_name` | 3 | crowdsourced=3 | 75 | 75 | 75 | 44729, 44730, 44731 |
+| `cctv_camera` | `ble_characteristic` | 3 | manufacturer_app=3 | 87 | 87 | 87 | 23044, 23045, 23047 |
+| `cctv_camera` | `product_family_codename` | 73 | crowdsourced=12, judicial_filing=3, manufacturer_doc=58 | 0 | 85 | 75 | 35804, 35806, 35807, 35808, 35810, 35811, 35812, 35823 … +65 |
+| `cctv_camera` | `ble_manufacturer_id` | 2 | primary_registry=2 | 85 | 85 | 85.0 | 1549, 3189 |
+| `cctv_camera` | `ble_service_uuid` | 2 | manufacturer_app=2 | 60 | 95 | 77.5 | 23043, 42604 |
+| `cctv_camera` | `frequency_band` | 3 | crowdsourced=3 | 75 | 75 | 75 | 35800, 35801, 35802 |
+| `cctv_camera` | `x509_cert_sha256_prefix` | 1 | manufacturer_doc=1 | 75 | 75 | 75 | 42706 |
+| `cctv_camera` | `firmware_sha256_hash` | 863 | manufacturer_doc=863 | 85 | 90 | 90 | 42908, 42910, 42914, 43153, 43154, 43155, 43156, 43157 … +855 |
+| `cctv_camera` | `network_endpoint` | 28 | manufacturer_app=2, primary_registry=26 | 75 | 95 | 95.0 | 36460, 36461, 36462, 36463, 36464, 36465, 36466, 36467 … +20 |
+| `cctv_camera` | `firmware_branded_string` | 116 | manufacturer_doc=116 | 45 | 85 | 85.0 | 42659, 42660, 42661, 42909, 42916, 44013, 44014, 44015 … +108 |
+| `cctv_camera` | `chipset_codename` | 93 | manufacturer_doc=93 | 60 | 85 | 85 | 42681, 42682, 42683, 42684, 42685, 42686, 42687, 42688 … +85 |
+| `cctv_camera` | `firmware_build_string` | 15 | manufacturer_doc=15 | 60 | 80 | 70 | 42625, 42628, 42629, 42630, 42631, 42632, 42633, 42634 … +7 |
+| `cctv_camera` | `windows_installer_productcode_vendor_registered` | 2 | manufacturer_app=2 | 85 | 85 | 85.0 | 23061, 23062 |
+| `cctv_camera` | `vendor_controlled_hostname` | 1355 | crowdsourced=8, inferred=7, manufacturer_app=48, manufacturer_doc=15, primary_registry=1277 | 0 | 95 | 90 | 23068, 23072, 23073, 23112, 23113, 23114, 23120, 23121 … +1347 |
+| `cctv_camera` | `vendor_controlled_hostname_deprecated` | 4 | inferred=3, manufacturer_doc=1 | 50 | 65 | 55.0 | 42645, 42646, 42648, 42698 |
+| `cctv_camera` | `fcc_grantee_code` | 42 | crowdsourced=6, regulatory=36 | 75 | 88 | 88.0 | 35761, 35762, 35763, 35764, 35765, 35775, 42868, 42870 … +34 |
+| `cctv_camera` | `network_discovery_protocol_pattern` | 7 | manufacturer_doc=7 | 50 | 60 | 55 | 42655, 42656, 42657, 42658, 42662, 42663, 42664 |
+| `persistent_surveillance` | `oui` | 4 | primary_registry=4 | 90 | 95 | 90.0 | 419, 430, 437, 458 |
+| `persistent_surveillance` | `mac_range` | 8 | inferred=2, primary_registry=6 | 55 | 95 | 90.0 | 467, 468, 469, 488, 490, 9008, 11348, 19170 |
+| `persistent_surveillance` | `product_family_codename` | 1 | procurement=1 | 70 | 70 | 70 | 38604 |
+| `persistent_surveillance` | `icao_24bit_address` | 2 | regulatory=2 | 90 | 90 | 90.0 | 35777, 35778 |
+| `persistent_surveillance` | `network_endpoint` | 40 | primary_registry=40 | 95 | 95 | 95.0 | 36208, 36209, 36210, 36211, 36212, 36213, 36214, 36215 … +32 |
+| `persistent_surveillance` | `fcc_grantee_code` | 1 | crowdsourced=1 | 75 | 75 | 75 | 35749 |
+| `through_wall_radar` | `network_endpoint` | 1 | primary_registry=1 | 95 | 95 | 95 | 36248 |
+| `through_wall_radar` | `fcc_grantee_code` | 4 | crowdsourced=3, regulatory=1 | 0 | 75 | 75.0 | 35750, 35751, 35752, 42958 |
+| `network_surveillance` | `device_fingerprint` | 5 | manufacturer_app=5 | 65 | 65 | 65 | 42076, 42188, 42189, 42190, 42191 |
+| `network_surveillance` | `product_family_codename` | 17 | judicial_filing=3, manufacturer_app=14 | 0 | 65 | 65 | 42072, 42077, 42078, 42079, 42182, 42183, 42184, 42185 … +9 |
+| `network_surveillance` | `x509_cert_sha256_prefix` | 40 | primary_registry=40 | 82 | 82 | 82.0 | 42142, 42143, 42144, 42145, 42146, 42147, 42148, 42149 … +32 |
+| `network_surveillance` | `firmware_branded_string` | 7 | manufacturer_app=7 | 65 | 65 | 65 | 42073, 42186, 42187, 42199, 42200, 42201, 42202 |
+| `network_surveillance` | `vendor_controlled_hostname` | 331 | manufacturer_app=12, primary_registry=319 | 65 | 95 | 90 | 23063, 23079, 23080, 23081, 23082, 23083, 23084, 23085 … +323 |
+| `bluetooth_tracker` | `ble_uuid` | 2 | crowdsourced=2 | 65 | 65 | 65.0 | 44452, 44453 |
+| `bluetooth_tracker` | `ble_local_name` | 2 | crowdsourced=2 | 75 | 75 | 75.0 | 44727, 44728 |
+| `bluetooth_tracker` | `ble_characteristic` | 3 | crowdsourced=3 | 65 | 65 | 65 | 44454, 44455, 44456 |
+| `bluetooth_tracker` | `ble_service_uuid` | 43 | academic=1, crowdsourced=7, primary_registry=35 | 65 | 90 | 85 | 22864, 22865, 22873, 22874, 22875, 22876, 44416, 44417 … +35 |
+| `bluetooth_tracker` | `fcc_grantee_code` | 3 | primary_registry=3 | 85 | 85 | 85 | 44660, 44661, 44662 |
+| `smart_lock` | `oui` | 7 | primary_registry=7 | 75 | 85 | 75 | 44502, 44503, 44637, 44638, 44639, 44640, 44641 |
+| `smart_lock` | `mac_range` | 1 | primary_registry=1 | 85 | 85 | 85 | 7200 |
+| `smart_lock` | `ble_uuid` | 2 | primary_registry=2 | 75 | 75 | 75.0 | 37938, 38166 |
+| `smart_lock` | `ble_manufacturer_id` | 2 | primary_registry=2 | 85 | 85 | 85.0 | 2690, 4507 |
+| `smart_lock` | `ble_service_uuid` | 58 | crowdsourced=4, manufacturer_app=54 | 75 | 80 | 80.0 | 44504, 44505, 44506, 44507, 44508, 44509, 44510, 44511 … +50 |
+| `smart_home_hub` | `oui` | 2 | primary_registry=2 | 80 | 85 | 82.5 | 42711, 44558 |
+| `smart_home_hub` | `ssid_pattern` | 2 | crowdsourced=2 | 75 | 75 | 75.0 | 44724, 44725 |
 
 ### Shape-gap surface (CP5 board-class, NOT halt per dispatch)
 
-- **Empty device_category rows:** 1 of 12 (`covert_cam`). Drives directly from §8.4 ("Multi-purpose vendors are not categorized at the OUI level") — every Phase-3-inferred OUI sits in `unknown` until model-level evidence lands.
-- **Empty identifier_type cols:** 7 of 27 (`bssid, icao_24bit_address, burst_cadence_ms, wifi_ie_element_id, bluetooth_le_pdu_type, wifi_frame_control_subtype, wifi_nan_param_signature`). Enums declared in §4.1 (migration 0001) and CP13 (migration 0009) without any Tier-1/2/3/4 source promotion yet.
+- **Empty device_category rows:** 1 of 20 (`covert_cam`). Drives directly from §8.4 ("Multi-purpose vendors are not categorized at the OUI level") — every Phase-3-inferred OUI sits in `unknown` until model-level evidence lands.
+- **Empty identifier_type cols:** 7 of 58 (`bssid, burst_cadence_ms, wifi_ie_element_id, bluetooth_le_pdu_type, wifi_frame_control_subtype, wifi_nan_param_signature, imei_tac`). Enums declared in §4.1 (migration 0001) and CP13 (migration 0009) without any Tier-1/2/3/4 source promotion yet.
 - **Dispatch §6.1 column-list typo:** the dispatch lists `ssid` and `fcc_id` which are NOT `identifiers.identifier_type` enum values (they are `ssid_exact` and Phase-4 `fcc_equipment_filings.fcc_id` respectively per §4.2). The matrix uses the migration-0001 enum verbatim.
 - **Dispatch §6.1 device_category count typo:** the dispatch says "13 device_category enum values" — migration 0001 declares 12 and migration 0007 does not extend the CHECK. The matrix uses the 12 enum values from migration 0001 verbatim.
 

@@ -17,13 +17,13 @@ All notable changes to Argus are documented in this file. The format is loosely 
 ## Unreleased
 
 Fixes from five outside reviews of the v2.0.0 tree. `schema_version` is unchanged at **35**
-(migration 0068 is data-only).
+(migrations 0068 and 0069 are data-only).
 
 ### If you consume the feeds, read this part
 
 **Three rows were withdrawn, and the feeds moved.** Active identifiers **45,809 -> 45,806**. The
 standard feed goes **1,017 -> 1,035**, the high-confidence feed **507 -> 504**, and the behavioral
-feed **132 -> 129**.
+feed **132 -> 124**.
 
 ### Data
 
@@ -35,6 +35,8 @@ feed **132 -> 129**.
   modems that Rayhunter, a detector, runs on: hardware on the user's own side, not a detection
   target. They leave the behavioral feed.
 - **0068** removes local file paths from the notes of 38 rows.
+- **0069** moves five more Rayhunter signatures from `imsi_catcher` to `unknown`. They are the USB
+  ids of the modems Rayhunter runs on (Orbic RC400L, FY UZ801, Quectel in the PinePhone).
 
 ### Fixed
 
@@ -45,6 +47,14 @@ feed **132 -> 129**.
 - The Raspberry Pi self-exclusion now covers all eight Raspberry Pi OUIs, and both export paths
   apply it.
 - `db/init_db.py` builds an empty database from the generated `db/schema.sql`.
+- The behavioral export halts if a Rayhunter-supported modem would ship as a detection target, so
+  the README's operator-stack rule is enforced in code.
+- `argus_cli.py query` accepts a MAC in any common spelling (`AA-BB-CC-DD-EE-FF`, `aabbccddeeff`,
+  `aabb.ccdd.eeff`), and in database mode lists current rows before replaced ones.
+- `coverage_report.md` counts every active row. Its matrix listed 12 of 20 device categories and 27
+  of 58 identifier types, so it showed 23,632 of 45,809 rows.
+- The SSID stem parser renders mandatory `(...)` and `(?:...)` groups instead of skipping them. No
+  shipped pattern was affected.
 - Tracked scripts no longer carry hard-coded home-directory paths.
 - GUI, CLI and export-pipeline fixes from the same reviews landed in #4.
 

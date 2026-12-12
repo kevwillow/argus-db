@@ -1,14 +1,14 @@
 {
   "_meta": {
     "argus_version": "35",
-    "exported_at": "2026-12-12T13:56:25Z",
-    "record_count": 129,
+    "exported_at": "2026-12-12T22:18:44Z",
+    "record_count": 124,
     "confidence_threshold": 70,
-    "argus_run_id": "aab67658-1dce-556e-9933-d4bd34c4a3f4",
+    "argus_run_id": "2492f4c5-82bc-55fb-a005-52ee8e9f9594",
     "source_record_count": 214,
     "dropped_in_export": {
       "below_confidence_threshold": 76,
-      "unknown_category": 9
+      "unknown_category": 14
     }
   },
   "entries": [
@@ -103,13 +103,6 @@
       },
       "confidence": 80,
       "argus_record_id": "142ff632d439c955"
-    },
-    {
-      "signature_name": "0x2C7C:0x0125",
-      "cellular_generation": null,
-      "threshold_json": null,
-      "confidence": 85,
-      "argus_record_id": "15909bf528c04f64"
     },
     {
       "signature_name": "2429.5 MHz",
@@ -394,13 +387,6 @@
       "threshold_json": null,
       "confidence": 85,
       "argus_record_id": "3637a92118a779f3"
-    },
-    {
-      "signature_name": "0x05c6:0xf622",
-      "cellular_generation": null,
-      "threshold_json": null,
-      "confidence": 85,
-      "argus_record_id": "3703fb7d211f0c1e"
     },
     {
       "signature_name": "description='DJI O4 (Decrypted)'",
@@ -1330,13 +1316,6 @@
       "argus_record_id": "a2aac4a4f776bd2a"
     },
     {
-      "signature_name": "0x05c6:0x90b6",
-      "cellular_generation": null,
-      "threshold_json": null,
-      "confidence": 85,
-      "argus_record_id": "a3ee3f393b057a53"
-    },
-    {
       "signature_name": "2459.5 MHz",
       "cellular_generation": null,
       "threshold_json": null,
@@ -1623,13 +1602,6 @@
       "argus_record_id": "c221a532ed1efa93"
     },
     {
-      "signature_name": "0x05c6:0xf626",
-      "cellular_generation": null,
-      "threshold_json": null,
-      "confidence": 85,
-      "argus_record_id": "c267bcd98ce558be"
-    },
-    {
       "signature_name": "BSIG-2026-05-11-SKYSPY-ODID-BLE-FILTER",
       "cellular_generation": null,
       "threshold_json": null,
@@ -1659,13 +1631,6 @@
       },
       "confidence": 80,
       "argus_record_id": "c440fa088561903d"
-    },
-    {
-      "signature_name": "0x05c6:0xf601",
-      "cellular_generation": null,
-      "threshold_json": null,
-      "confidence": 85,
-      "argus_record_id": "c4d55d7b5ab2da8a"
     },
     {
       "signature_name": "rapid_redetection_routing_flag",
