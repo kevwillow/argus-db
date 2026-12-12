@@ -115,27 +115,25 @@ Expected first line: `1 exact match(es) for e4:aa:ea:80:a1:9b:` followed by a ro
 
 If both commands succeed, the database you supplied is wired up correctly. The same `query` command also works on a bare clone with no database, answering from `exports/argus_export.csv` through the fallback described in §3.1.
 
-## §4. Regenerate the database from migrations (optional)
+## §4. Create an empty database (optional)
 
-If you want to verify the migration pipeline produces the same shape, or you're preparing to extend the schema, you can rebuild a fresh DB from the migration ledger.
-
-> **Warning.** This creates a *fresh, empty* database, no row data. The ingest pipeline that populates rows from upstream sources is a separate step (§5). Don't overwrite `db/argus.db` unless you're prepared to re-run the ingest.
-
-Build into a throwaway path first:
+To get a database with the current schema and no rows, for example to try a schema change or to load data of your own:
 
 ```sh
 python3 -m db.init_db --db-path /tmp/argus_fresh.db
 ```
 
-This applies all 30 migrations idempotently (32 `.sql` files on disk; two slots: `0026` + `0026a` and `0029_cp36_identifiers_source_type_enum_parity` + `0029_cp36_j5_proxy_relabel` carry two files each, both applied at the same `schema_version` step). Confirm the resulting `schema_version`:
+This builds the schema from `db/schema.sql`, a generated dump of the canonical database's tables, indexes and `schema_version` ledger. Running it again on the same file changes nothing. Confirm the schema version:
 
 ```sh
 python3 -c "import sqlite3; print(sqlite3.connect('/tmp/argus_fresh.db').execute('SELECT MAX(version) FROM schema_version').fetchone()[0])"
 ```
 
-Expected output: `30`.
+Expected output: `35`.
 
-The migration files live at `db/migrations/0001_initial.sql` through `db/migrations/0030_cp37_*.sql`; the full ledger with applied-at timestamps is in [DATA_DICTIONARY.md](DATA_DICTIONARY.md) §4.13.
+> **Warning.** Don't point it at `db/argus.db` unless you mean to: `argus_cli.py` prefers a database at that path over the shipped exports, and an empty one answers every query with "No records".
+
+The files in `db/migrations/` are the history of how the canonical database reached its current state, not a way to rebuild it. From `0034` on they are data patches whose preconditions check exact canonical row counts, and several read maintainer-only files, so replaying them on an empty database stops at `0034`. A maintainer who changes the schema regenerates the dump with `python3 -m db.init_db --write-schema-from db/argus.db`; `tests/test_init_db.py` fails until they do.
 
 ## §5. Re-running the source-ingest pipeline (advanced)
 
