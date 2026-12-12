@@ -66,9 +66,9 @@ with open('exports/argus_export.csv', newline='', encoding='utf-8') as fh:
 assert len(rows) == 45806
 ```
 
-### `exports/argus_export_behavioral_signatures.json` (129 rows)
+### `exports/argus_export_behavioral_signatures.json` (124 rows)
 
-The sibling export for cellular-band scanners. Where the other three exports key on wire-observable patterns (MACs, OUIs, BLE UUIDs, and the like), this one keys on cellular-control-plane behavioral patterns associated with IMSI-catcher detection. Rayhunter consumes this format. It draws from the 214 active behavioral-signature patterns; the 129 that meet the threshold rules ship in this export. The other 85 drop out: 76 sit below the confidence floor and 9 carry no device category (3 of those are Rayhunter-supported modems, withdrawn because a detector's own hardware is never a target).
+The sibling export for cellular-band scanners. Where the other three exports key on wire-observable patterns (MACs, OUIs, BLE UUIDs, and the like), this one keys on cellular-control-plane behavioral patterns associated with IMSI-catcher detection. Rayhunter consumes this format. It draws from the 214 active behavioral-signature patterns; the 124 that meet the threshold rules ship in this export. The other 90 drop out: 76 sit below the confidence floor and 14 carry no device category (8 of those are Rayhunter-supported modems, withdrawn because a detector's own hardware is never a target).
 
 ### What each row represents
 

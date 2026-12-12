@@ -203,7 +203,7 @@ BEHAVIORAL_KEYS = frozenset(
 JSON_FEEDS = {
     "argus_export.json": (STANDARD_JSON, 1_035, FEED_KEYS),
     "argus_export_high_confidence.json": (HIGH_CONF_JSON, 504, FEED_KEYS),
-    "argus_export_behavioral_signatures.json": (BEHAVIORAL_JSON, 129, BEHAVIORAL_KEYS),
+    "argus_export_behavioral_signatures.json": (BEHAVIORAL_JSON, 124, BEHAVIORAL_KEYS),
 }
 
 
