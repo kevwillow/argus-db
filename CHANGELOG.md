@@ -14,6 +14,39 @@ All notable changes to Argus are documented in this file. The format is loosely 
 
 ---
 
+## Unreleased
+
+Fixes from five outside reviews of the v2.0.0 tree. `schema_version` is unchanged at **35**
+(migration 0068 is data-only).
+
+### If you consume the feeds, read this part
+
+**Three rows were withdrawn, and the feeds moved.** Active identifiers **45,809 -> 45,806**. The
+standard feed goes **1,017 -> 1,035**, the high-confidence feed **507 -> 504**, and the behavioral
+feed **132 -> 129**.
+
+### Data
+
+- **0068** withdraws three ALPR vendor OUIs added in v2.0.0 (`00:0a:b1`, `00:40:de`, `00:c0:c9`).
+  In the IEEE registry, two belong to unrelated companies (a Tokyo Genetec, an industrial process
+  control firm) and the third belongs to a conglomerate whose range covers far more than ALPR.
+  They are superseded in place with confidence 0 and an audit note.
+- **0068** moves three Rayhunter detector signatures from `imsi_catcher` to `unknown`. They describe
+  modems that Rayhunter, a detector, runs on: hardware on the user's own side, not a detection
+  target. They leave the behavioral feed.
+- **0068** removes local file paths from the notes of 38 rows.
+
+### Fixed
+
+- SSID stems are now exported in every separator form the source pattern allows, so `foo_bar`,
+  `foo-bar` and `foobar` all match. This adds 24 rows to the standard feed.
+- BLE local-name prefix stubs that end in `-` or `_` are no longer exported (3 rows).
+- The Raspberry Pi self-exclusion now covers all eight Raspberry Pi OUIs, and both export paths
+  apply it.
+- `db/init_db.py` builds an empty database from the generated `db/schema.sql`.
+- Tracked scripts no longer carry hard-coded home-directory paths.
+- GUI, CLI and export-pipeline fixes from the same reviews landed in #4.
+
 ## v2.0.0 - 2026-09-30
 
 Bundles everything landed since v1.8.1: a local search GUI **and** a data landing. The GUI
