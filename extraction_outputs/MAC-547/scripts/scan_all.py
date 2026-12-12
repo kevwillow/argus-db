@@ -11,7 +11,7 @@ import sys
 from io import BytesIO
 from pathlib import Path
 
-REPO_ROOT = Path("/home/kev/argus")
+REPO_ROOT = Path(__file__).resolve().parents[3]
 OUT_ROOT = REPO_ROOT / "extraction_outputs" / "MAC-547"
 RAW_DIR = OUT_ROOT / "raw"
 DB_PATH = REPO_ROOT / "db" / "argus.db"
