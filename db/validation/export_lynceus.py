@@ -67,6 +67,7 @@ from __future__ import annotations
 import argparse
 import csv
 import hashlib
+import io
 import json
 import re
 import sqlite3
@@ -679,7 +680,8 @@ class TalosEntry:
 
 
 def _open_readonly(db_path: Path) -> sqlite3.Connection:
-    con = sqlite3.connect(str(db_path))
+    # mode=ro: a missing path fails instead of leaving a 0-byte DB behind.
+    con = sqlite3.connect(Path(db_path).resolve().as_uri() + "?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA query_only = ON;")
     return con
@@ -1607,23 +1609,33 @@ _PII_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
 _SOFTWARE_PACKAGE_SUFFIXES = (".apk", ".ipa", ".aar", ".jar", ".deb", ".rpm", ".xpi")
 
 
-def _assert_no_email_pii(path: Path) -> None:
-    text = path.read_text(encoding="utf-8")
+def _assert_no_email_pii(text: str, name: str) -> None:
     raw_matches = _PII_EMAIL_RE.findall(text)
     matches = [m for m in raw_matches if not m.lower().endswith(_SOFTWARE_PACKAGE_SUFFIXES)]
     if matches:
         sample = matches[:3]
         raise Halt(
-            f"§11 #3 export-guard FAILED for {path.name}: {len(matches)} email-shape token(s) "
+            f"§11 #3 export-guard FAILED for {name}: {len(matches)} email-shape token(s) "
             f"found. Sample (up to 3): {sample}. Refusing to emit PII-bearing export."
         )
 
 
+def _write_checked(path: Path, text: str) -> int:
+    """Run the PII guard on the text, THEN replace the export atomically.
+
+    Checking after the write left a PII-bearing file at the published path
+    whenever the guard halted.
+    """
+    _assert_no_email_pii(text, path.name)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(text, encoding="utf-8", newline="")
+    tmp.replace(path)
+    return len(text.encode("utf-8"))
+
+
 def _write_json(path: Path, payload: dict[str, Any]) -> int:
     text = json.dumps(payload, indent=2, ensure_ascii=False, sort_keys=False) + "\n"
-    path.write_text(text, encoding="utf-8")
-    _assert_no_email_pii(path)
-    return len(text.encode("utf-8"))
+    return _write_checked(path, text)
 
 
 def _write_csv(path: Path, rows: list[ActiveRow], schema_version: int, exported_at: str) -> int:
@@ -1659,33 +1671,32 @@ def _write_csv(path: Path, rows: list[ActiveRow], schema_version: int, exported_
         "last_verified",
         "notes",
     ]
-    with path.open("w", encoding="utf-8", newline="") as fh:
-        fh.write(header_meta)
-        writer = csv.DictWriter(fh, fieldnames=field_order, lineterminator="\n")
-        writer.writeheader()
-        for row in rows:
-            writer.writerow(
-                {
-                    "argus_record_id": _sar10_hash(row.identifier_type, row.identifier),
-                    "id": row.id,
-                    "identifier": row.identifier,
-                    "identifier_type": row.identifier_type,
-                    "device_category": row.device_category,
-                    "manufacturer": row.manufacturer or "",
-                    "model": row.model or "",
-                    "confidence": row.confidence,
-                    "source_type": row.source_type,
-                    "source_url": row.source_url,
-                    "source_excerpt": (row.source_excerpt or "").replace("\r\n", "\n"),
-                    "geographic_scope": row.geographic_scope or "",
-                    "description": _format_description(row),
-                    "first_seen": _normalize_datetime(row.first_seen),
-                    "last_verified": _normalize_datetime(row.last_verified),
-                    "notes": (row.notes or "").replace("\r\n", "\n"),
-                }
-            )
-    _assert_no_email_pii(path)
-    return path.stat().st_size
+    fh = io.StringIO(newline="")
+    fh.write(header_meta)
+    writer = csv.DictWriter(fh, fieldnames=field_order, lineterminator="\n")
+    writer.writeheader()
+    for row in rows:
+        writer.writerow(
+            {
+                "argus_record_id": _sar10_hash(row.identifier_type, row.identifier),
+                "id": row.id,
+                "identifier": row.identifier,
+                "identifier_type": row.identifier_type,
+                "device_category": row.device_category,
+                "manufacturer": row.manufacturer or "",
+                "model": row.model or "",
+                "confidence": row.confidence,
+                "source_type": row.source_type,
+                "source_url": row.source_url,
+                "source_excerpt": (row.source_excerpt or "").replace("\r\n", "\n"),
+                "geographic_scope": row.geographic_scope or "",
+                "description": _format_description(row),
+                "first_seen": _normalize_datetime(row.first_seen),
+                "last_verified": _normalize_datetime(row.last_verified),
+                "notes": (row.notes or "").replace("\r\n", "\n"),
+            }
+        )
+    return _write_checked(path, fh.getvalue())
 
 
 def _build_export(
@@ -1846,7 +1857,9 @@ def _build_export(
             emitted.append((row, entry))
             if entry.pattern_type == "ssid_pattern":
                 surviving_ssid_row_ids.add(row.id)
-        else:
+        elif bin_assignments.get(row.id) != "geographic_scope_mismatch":
+            # Once per ROW: a SPLIT ssid_pattern row appears here once per
+            # emitted branch, and the bins are row-based (reconciliation).
             bin_assignments[row.id] = "geographic_scope_mismatch"
             bins["geographic_scope_mismatch"] += 1
     # CP51 (§4.4, MAC-517) — cross-row NOCASE dedup of ssid_pattern substrings.
@@ -2500,8 +2513,7 @@ def run(
         coverage_matrix_report=coverage_report_payload,
     )
     coverage_path = exports_dir / "coverage_report.md"
-    coverage_path.write_text(coverage_md_text, encoding="utf-8")
-    _assert_no_email_pii(coverage_path)
+    _write_checked(coverage_path, coverage_md_text)
     coverage_size = coverage_path.stat().st_size
 
     return {

@@ -172,6 +172,12 @@ def test_mac_range_size_just_under_ceiling() -> None:
     assert mac_range_size("aa:bb:cc:dd:ee") == 256
 
 
+def test_mac_range_size_cidr_form() -> None:
+    """The export's own form: 17,796 of 17,828 mac_range rows read like this."""
+    assert mac_range_size("c8:5c:e2:7/28") == 1 << 20
+    assert mac_range_size("8c:1f:64:34:a/36") == 1 << 12
+
+
 def test_pi_self_exclude_positive_oui() -> None:
     for oui in PI_SELF_EXCLUDE_OUIS:
         assert matches_pi_self_exclude(oui, "oui")

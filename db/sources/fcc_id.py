@@ -83,6 +83,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import io
 import json
 import logging
 import re
@@ -203,8 +204,9 @@ def _fetch(url: str, timeout: int = 60) -> tuple[bytes, int]:
             req = urllib.request.Request(
                 url,
                 headers={
+                    # No Accept-Encoding: urllib does not decompress, so
+                    # asking for gzip would store compressed bytes as CSV.
                     "User-Agent": "argus-ingest/0.1 (+contact: argus-ingest)",
-                    "Accept-Encoding": "gzip",
                 },
             )
             with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -264,7 +266,7 @@ class GranteeRow:
 def parse_grantees(content: bytes) -> Iterator[GranteeRow]:
     """Yield GranteeRow per CSV data row. Raises ValueError on header surprises."""
     text = content.decode("utf-8", errors="replace")
-    reader = csv.reader(text.splitlines())
+    reader = csv.reader(io.StringIO(text, newline=""))  # keeps quoted newlines
     header = next(reader, None)
     if header is None:
         raise ValueError("FCC EAS grantee CSV has no header row")

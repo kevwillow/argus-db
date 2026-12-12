@@ -84,3 +84,44 @@ def test_status_omits_hub_arm_line_pre_cp31(tmp_path: Path) -> None:
     assert "hidden (arm)" not in output, output
     # But the row-counts block still includes manufacturers
     assert "manufacturers:" in output, output
+
+
+# ─── blind-review fixes, 2026-12-12 ───────────────────────────────────────
+
+
+def test_status_survives_a_db_missing_optional_tables(tmp_path: Path) -> None:
+    """A partial DB (no schema_version, no extraction_runs) reports the gap
+    instead of raising OperationalError."""
+    db = tmp_path / "partial.db"
+    conn = sqlite3.connect(db)
+    conn.execute("CREATE TABLE identifiers (id INTEGER, superseded_by INTEGER)")
+    conn.close()
+    out = _run_status(db, tmp_path / "none.md")
+    assert "schema_version: (table missing)" in out
+    assert "Last extraction run: (none yet)" in out
+
+
+@pytest.mark.parametrize("cmd", ["export", "validate"])
+def test_unimplemented_commands_exit_nonzero(cmd: str) -> None:
+    assert argus_cli.main([cmd]) != 0
+
+
+def test_superseded_oui_parent_is_labelled(tmp_path: Path) -> None:
+    import argparse
+    db = tmp_path / "oui.db"
+    conn = sqlite3.connect(db)
+    conn.executescript("""
+        CREATE TABLE identifiers (id INTEGER, identifier TEXT, identifier_type TEXT,
+          device_category TEXT, manufacturer TEXT, model TEXT, confidence INTEGER,
+          source_url TEXT, source_type TEXT, source_excerpt TEXT,
+          geographic_scope TEXT, first_seen TEXT, last_verified TEXT, notes TEXT,
+          superseded_by INTEGER);
+        INSERT INTO identifiers (id, identifier, identifier_type, superseded_by)
+          VALUES (1, 'aa:bb:cc', 'oui', 7);
+    """)
+    conn.close()
+    ns = argparse.Namespace(db_path=db, identifier="aa:bb:cc:00:11:22", source="db")
+    buf = io.StringIO()
+    with redirect_stdout(buf):
+        argus_cli.cmd_query(ns)
+    assert "superseded_by=7" in buf.getvalue()

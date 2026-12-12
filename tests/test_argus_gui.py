@@ -463,3 +463,133 @@ def test_unexpected_host_header_is_rejected(gui, rows):
         assert status(None) == 421, "missing Host was accepted"
     finally:
         srv.shutdown()
+        gui.Handler.allowed_hosts = set()  # class state: do not leak into later tests
+
+
+# ------------------------------------------- blind-review fixes, 2026-12-12
+
+def _db_fixture(tmp_path):
+    import sqlite3
+    db = tmp_path / "mini?#.db"          # ? and # must not break the ro URI
+    con = sqlite3.connect(db)
+    con.executescript("""
+        CREATE TABLE schema_version (version INTEGER);
+        INSERT INTO schema_version VALUES (35);
+        CREATE TABLE identifiers (id INTEGER PRIMARY KEY, identifier TEXT,
+          identifier_type TEXT, device_category TEXT, manufacturer TEXT,
+          model TEXT, confidence INTEGER, source_type TEXT, source_url TEXT,
+          source_excerpt TEXT, geographic_scope TEXT, first_seen TEXT,
+          last_verified TEXT, notes TEXT, superseded_by INTEGER);
+        INSERT INTO identifiers VALUES
+          (1,'aa:bb:cc','oui','alpr','Acme',NULL,85,'regulatory',
+           'https://x.example',NULL,NULL,NULL,NULL,NULL,NULL),
+          (2,'dd:ee:ff','oui','unknown','Acme',NULL,NULL,'regulatory',
+           'https://x.example',NULL,'US',NULL,NULL,NULL,NULL);
+    """)
+    con.commit()
+    con.close()
+    return db
+
+
+def test_db_mode_loads_searches_and_renders_integer_confidence(gui, tmp_path):
+    rows, meta = gui.load_db(_db_fixture(tmp_path))
+    assert len(rows) == 2 and meta["schema_version"] == "35"
+    assert rows[0]["argus_record_id"], "DB mode must carry the same record id as the CSV"
+    assert rows[0]["description"] == "Acme alpr"
+    assert len(gui.search(rows, {"cmin": 80})) == 1
+    page = gui.render(rows, 2, {}, gui.facet_counts(rows), meta, 1, "db")
+    assert "aa:bb:cc" in page
+
+
+def test_blank_facet_selects_the_blank_rows(gui):
+    rows = [{"geographic_scope": ""}, {"geographic_scope": "US"}, {}]
+    counts = dict(gui.facet_counts(rows)["geographic_scope"])
+    assert counts["(blank)"] == 2
+    assert len(gui.search(rows, {"geographic_scope": "(blank)"})) == 2
+
+
+def test_blank_confidence_is_not_coerced_to_zero(gui):
+    rows = [{"confidence": ""}, {"confidence": "0"}, {"confidence": "90"}]
+    assert gui.search(rows, {"cmin": 0}) == [rows[1], rows[2]]
+
+
+def test_search_form_keeps_active_facets(gui):
+    q = {"identifier_type": "oui", "q": "x"}
+    page = gui.render([], 0, q, {f: [] for f in gui.FACETS}, {}, 1, "csv")
+    form = page[page.index("<form"):page.index("</form>")]
+    assert '<input type="hidden" name="identifier_type" value="oui">' in form
+
+
+def test_meta_record_count_is_escaped(gui):
+    page = gui.render([], 0, {}, {f: [] for f in gui.FACETS},
+                      {"record_count": "<b>x</b>"}, 1, "csv")
+    assert "<b>x</b>" not in page
+
+
+def test_no_button_nested_in_a_link(gui, rows):
+    page = gui.render(rows[:gui.PAGE_SIZE], len(rows), {"page": "2"},
+                      gui.facet_counts(rows), {}, 2, "csv")
+    assert not re.search(r"<a [^>]*>\s*<button", page)
+
+
+def test_page_past_the_end_shows_the_last_page(gui, rows):
+    assert gui.clamp_page("999", len(rows)) == (len(rows) + gui.PAGE_SIZE - 1) // gui.PAGE_SIZE
+    assert gui.clamp_page("junk", len(rows)) == 1
+    assert gui.clamp_page("5", 0) == 1
+
+
+def test_zero_width_characters_are_made_visible(gui):
+    assert "&lt;ZWSP&gt;" in gui.e("ab\u200bcd")
+    assert "&lt;BOM&gt;" in gui.e("\ufeffab")
+
+
+def test_truncated_raw_notes_say_so(gui):
+    raw = "x" * 5000
+    out = gui.humanize_notes('{"a": 1}' + " " + raw)
+    assert "more characters" in out
+
+
+def test_split_notes_array_with_trailing_prose(gui):
+    data, prose, failed = gui.split_notes('[{"a": "}"}] trailing words')
+    assert data == [{"a": "}"}] and prose == "trailing words" and not failed
+
+
+def test_allowed_hosts_cover_wildcard_ipv6_uppercase_and_extra(gui):
+    h = gui.allowed_hosts_for("LOCALHOST", 8787, [])
+    assert "localhost:8787" in h
+    h6 = gui.allowed_hosts_for("::1", 8787, [])
+    assert "[::1]:8787" in h6
+    hx = gui.allowed_hosts_for("0.0.0.0", 8787, ["Box.LAN", "192.168.1.5"])
+    assert {"box.lan:8787", "192.168.1.5:8787"} <= hx
+    assert "[::1]" in gui.allowed_hosts_for("127.0.0.1", 80, [])
+    assert gui.browser_url("::1", 8787) == "http://[::1]:8787"
+
+
+def test_421_carries_the_security_headers(gui, rows):
+    import http.client
+    import threading
+    from http.server import ThreadingHTTPServer
+
+    gui.Handler.rows = rows[:5]
+    gui.Handler.meta = {}
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), gui.Handler)
+    port = srv.server_address[1]
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        c = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        c.putrequest("GET", "/", skip_host=True)
+        c.putheader("Host", "evil.example")
+        c.endheaders()
+        r = c.getresponse()
+        assert r.status == 421
+        assert r.getheader("X-Content-Type-Options") == "nosniff"
+        assert "frame-ancestors" in (r.getheader("Content-Security-Policy") or "")
+        c.close()
+    finally:
+        srv.shutdown()
+
+
+def test_cut_excerpt_and_description_say_so(gui):
+    row = {"identifier": "x", "model": "m" * 200, "source_excerpt": "s" * 900}
+    page = gui.render([row], 1, {}, {f: [] for f in gui.FACETS}, {}, 1, "csv")
+    assert "(90 more characters)" in page and "(500 more characters)" in page

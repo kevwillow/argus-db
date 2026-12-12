@@ -132,9 +132,8 @@ jobs:
           echo "OK: CLI and argus_export.csv agree on $expected rows, no meta warning."
 
       - name: 'Quickstart step 2: python3 argus_cli.py query e4:aa:ea:80:a1:9b'
-        # `query` exits 0 even when it finds NOTHING -- a miss prints
-        # "No records for identifier: ..." and returns 0. So the exit code proves
-        # nothing here and the output assertion is the entire check. Assert the
+        # `query` exits 1 on a miss, but a hit on the wrong row also exits 0,
+        # so the output assertion is what proves the right match. Assert the
         # match-count line rather than just the presence of a vendor string
         # somewhere in the output.
         run: |
