@@ -7,6 +7,7 @@ absent (CI without the gitignored raw/ tree).
 """
 from __future__ import annotations
 
+import os
 import sqlite3
 
 import pytest
@@ -20,11 +21,14 @@ freeze_cohort_db()
 
 from db.sources import cohort5_consumer as c5  # noqa: E402
 
-pytestmark = pytest.mark.skipif(
-    not (c5.OUI_FILES["MA-L"].exists() and c5.SIG_YAML.exists()
-         and c5.FCC_JSON.exists() and c5.DB.exists()),
+# raw_artifacts keeps this module out of the public tier; under
+# ARGUS_REQUIRE_ALL=1 a missing artifact fails instead of skipping.
+pytestmark = [pytest.mark.raw_artifacts, pytest.mark.skipif(
+    os.environ.get("ARGUS_REQUIRE_ALL") != "1"
+    and not (c5.OUI_FILES["MA-L"].exists() and c5.SIG_YAML.exists()
+             and c5.FCC_JSON.exists() and c5.DB.exists()),
     reason="raw artifacts / DB absent (gitignored)",
-)
+)]
 
 
 @pytest.fixture(scope="module")

@@ -235,10 +235,12 @@ PII_TITLE_REGEX = re.compile(
 
 # Public-comment attribution (Cap-Cap + verb).
 PII_PUBLIC_COMMENT_REGEX = re.compile(
+    # Names stay case-sensitive; only the verb ignores case. A global
+    # IGNORECASE let any two words match, so "the vendor requested" was
+    # redacted as a name.
     r"\b[A-Z][a-z]+\s+[A-Z][a-z]+\s+"
-    r"(?:said|stated|asked|commented|spoke|addressed|presented|testified|"
+    r"(?i:said|stated|asked|commented|spoke|addressed|presented|testified|"
     r"objected|supported|opposed|requested|inquired)\b",
-    re.IGNORECASE,
 )
 
 REDACTION_TOKEN = "[REDACTED PII]"

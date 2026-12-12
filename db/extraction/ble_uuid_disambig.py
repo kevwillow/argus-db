@@ -84,9 +84,14 @@ def has_url_context(pre_context: str) -> tuple[bool, str]:
     return False, ""
 
 
+# "ble" must stand alone: as a bare substring it matched table, enable,
+# available and every other English word ending in -ble.
+_BLE_WORD_RE = re.compile(r"(?<![a-z])ble(?![a-z])")
+
+
 def has_ble_protocol_context(window: str) -> tuple[bool, str]:
     for tok in BLE_PROTOCOL_INCLUDERS:
-        if tok in window:
+        if (_BLE_WORD_RE.search(window) if tok == "ble" else tok in window):
             return True, tok
     return False, ""
 

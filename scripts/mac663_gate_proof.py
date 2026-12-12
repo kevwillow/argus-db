@@ -80,8 +80,8 @@ def seed_defect(db: Path) -> None:
 
 
 def run_cli(db: Path) -> int:
-    p = subprocess.run(f'sqlite3 "{db}" < "{MIGRATION}"', shell=True,
-                       capture_output=True, text=True)
+    with MIGRATION.open("rb") as sql:
+        p = subprocess.run(["sqlite3", str(db)], stdin=sql, capture_output=True)
     return p.returncode
 
 

@@ -1815,3 +1815,27 @@ def test_coverage_report_has_lynceus_dual_artifact_section(tmp_path: Path) -> No
     assert "rich-import feed" in coverage
     assert "no lossy conversion" in coverage
     assert "fcc_id` deferred to v1.1" in coverage
+
+
+def test_geo_drop_of_a_split_ssid_row_counts_once() -> None:
+    """A leading-alternation ssid_pattern row emits one entry per branch. When
+    the geographic filter drops it, the row-based bin must count it ONCE
+    (blind review, 2026-12-12)."""
+    rows = [
+        # Shape of canonical row 35598, which splits into two entries.
+        _row(id=90, identifier="(?i)^(phantom_|phantom-).*", identifier_type="ssid_pattern",
+             device_category="drone", manufacturer="DJI",
+             confidence=50, source_type="inferred", geographic_scope="SE"),
+    ]
+    payload, assignments = _build_export(
+        rows=rows,
+        file_label="argus_export.json",
+        confidence_threshold=30,
+        apply_pi_self_exclude=False,
+        schema_version=7,
+        argus_run_id="abc",
+        exported_at="2026-01-01T00:00:00Z",
+        expected_drop_assignments={},
+    )
+    assert payload["_meta"]["dropped_in_export"]["geographic_scope_mismatch"] == 1
+    assert assignments == {90: "geographic_scope_mismatch"}

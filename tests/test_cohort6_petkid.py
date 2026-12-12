@@ -10,6 +10,7 @@ the hard guards hold (Tile cross-vendor; ble_company_id=0), and that §11 #7
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -30,7 +31,12 @@ from db.sources import cohort6_petkid as c6  # noqa: E402
 
 RAW_PRESENT = all((REPO / a["rel_path"]).exists() for a in c6.APKS.values()) and \
     (REPO / c6.A_OUI).exists()
-needs_raw = pytest.mark.skipif(not RAW_PRESENT, reason="gitignored raw APKs/registry not on disk")
+# raw_artifacts keeps these out of the public tier; under ARGUS_REQUIRE_ALL=1
+# a missing artifact fails instead of skipping (README "Testing").
+def needs_raw(test):
+    skip = pytest.mark.skipif(not RAW_PRESENT and os.environ.get("ARGUS_REQUIRE_ALL") != "1",
+                              reason="gitignored raw APKs/registry not on disk")
+    return pytest.mark.raw_artifacts(skip(test))
 
 
 # --- §11 #7 excerpt <=200 enforcement (positive + negative, no raw needed) -----

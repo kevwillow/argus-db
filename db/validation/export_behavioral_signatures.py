@@ -120,7 +120,8 @@ class BehavioralSignatureEntry:
 
 
 def _open_readonly(db_path: Path) -> sqlite3.Connection:
-    con = sqlite3.connect(str(db_path))
+    # mode=ro: a missing path fails instead of leaving a 0-byte DB behind.
+    con = sqlite3.connect(Path(db_path).resolve().as_uri() + "?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA query_only = ON;")
     return con
@@ -326,21 +327,28 @@ def _build_payload(
 _PII_EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
 
 
-def _assert_no_email_pii(path: Path) -> None:
-    text = path.read_text(encoding="utf-8")
+def _assert_no_email_pii(text: str, name: str) -> None:
     matches = _PII_EMAIL_RE.findall(text)
     if matches:
         sample = matches[:3]
         raise Halt(
-            f"§11 #3 export-guard FAILED for {path.name}: {len(matches)} email-shape token(s) "
+            f"§11 #3 export-guard FAILED for {name}: {len(matches)} email-shape token(s) "
             f"found. Sample (up to 3): {sample}. Refusing to emit PII-bearing export."
         )
 
 
+def _write_checked(path: Path, text: str) -> None:
+    """Run the PII guard on the text, THEN replace the file atomically, so a
+    halt never leaves a PII-bearing file at the published path."""
+    _assert_no_email_pii(text, path.name)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(text, encoding="utf-8", newline="")
+    tmp.replace(path)
+
+
 def _write_json(path: Path, payload: dict[str, Any]) -> int:
     text = json.dumps(payload, indent=2, ensure_ascii=False, sort_keys=False) + "\n"
-    path.write_text(text, encoding="utf-8")
-    _assert_no_email_pii(path)
+    _write_checked(path, text)
     return len(text.encode("utf-8"))
 
 
@@ -408,8 +416,7 @@ def patch_coverage_report(coverage_report_path: Path, section: str) -> None:
             new_text = new_text + "\n" + suffix
     else:
         new_text = text.rstrip() + "\n\n" + section
-    coverage_report_path.write_text(new_text, encoding="utf-8")
-    _assert_no_email_pii(coverage_report_path)
+    _write_checked(coverage_report_path, new_text)
 
 
 def run(
