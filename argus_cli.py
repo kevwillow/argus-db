@@ -132,6 +132,20 @@ def _normalize_identifier(value: str) -> str:
     return value.strip().lower()
 
 
+def _mac_form(needle: str) -> str | None:
+    """A MAC in any common spelling as aa:bb:cc:dd:ee:ff, else None.
+
+    Accepts colon, hyphen and dotted (Cisco) separators and the bare 12-hex
+    form, so `AA-BB-CC-DD-EE-FF` and `aabbccddeeff` reach the colon form Argus
+    stores (review, 2026-12-12). The caller still matches the raw needle too,
+    because a 12-hex string can be a non-MAC identifier.
+    """
+    if re.fullmatch(r"[0-9a-f]{2}([:-][0-9a-f]{2}){5}|[0-9a-f]{12}|[0-9a-f]{4}(\.[0-9a-f]{4}){2}", needle):
+        hexes = re.sub(r"[^0-9a-f]", "", needle)
+        return ":".join(hexes[i:i + 2] for i in range(0, 12, 2))
+    return None
+
+
 # ─── exports fallback ──────────────────────────────────────────────────────
 #
 # A fresh public clone has exports/ (tracked) but no db/argus.db (gitignored)
@@ -364,18 +378,18 @@ def _query_from_exports(args: argparse.Namespace) -> int:
     exports_dir = _exports_dir(args)
     csv_path = _require_export_csv(exports_dir)
     needle = _normalize_identifier(args.identifier)
+    mac = _mac_form(needle)
+    needles = {needle, mac} - {None}
 
-    # Same OUI gate as the DB path: exactly 6 colon-separated lowercase hex
-    # octets, prefix = first 3.
-    oui_prefix = None
-    if re.fullmatch(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}", needle):
-        oui_prefix = ":".join(needle.split(":")[:3])
+    # Same OUI gate as the DB path: a MAC in any spelling, prefix = first 3
+    # octets.
+    oui_prefix = ":".join(mac.split(":")[:3]) if mac else None
 
     rows: list[dict] = []
     oui_rows: list[dict] = []
     for raw in _csv_rows(csv_path):
         identifier = (raw.get("identifier") or "").strip().lower()
-        if identifier == needle:
+        if identifier in needles:
             rows.append(_csv_record(raw))
         if (oui_prefix is not None
                 and identifier == oui_prefix
@@ -532,6 +546,7 @@ def cmd_query(args: argparse.Namespace) -> int:
         return _query_from_exports(args)
     db_path: Path = args.db_path
     needle = _normalize_identifier(args.identifier)
+    mac = _mac_form(needle)
     conn = _open(db_path)
     try:
         # Exact-match lookup (case-insensitive via LOWER).
@@ -542,16 +557,16 @@ def cmd_query(args: argparse.Namespace) -> int:
                    source_excerpt, geographic_scope, first_seen, last_verified,
                    notes, superseded_by
               FROM identifiers
-             WHERE LOWER(identifier) = ?
-             ORDER BY id
+             WHERE LOWER(identifier) IN (?, ?)
+             ORDER BY superseded_by IS NOT NULL, id
             """,
-            (needle,),
+            (needle, mac or needle),
         ).fetchall()
 
         # If the user supplied a MAC and there's an OUI parent, surface it too.
         oui_rows: list[sqlite3.Row] = []
-        if re.fullmatch(r"[0-9a-f]{2}(:[0-9a-f]{2}){5}", needle):
-            oui_prefix = ":".join(needle.split(":")[:3])
+        oui_prefix = ":".join(mac.split(":")[:3]) if mac else None
+        if oui_prefix:
             oui_rows = conn.execute(
                 """
                 SELECT id, identifier, identifier_type, device_category,
@@ -560,7 +575,7 @@ def cmd_query(args: argparse.Namespace) -> int:
                   FROM identifiers
                  WHERE identifier_type = 'oui'
                    AND LOWER(identifier) = ?
-                 ORDER BY id
+                 ORDER BY superseded_by IS NOT NULL, id
                 """,
                 (oui_prefix,),
             ).fetchall()
@@ -576,7 +591,7 @@ def cmd_query(args: argparse.Namespace) -> int:
         if oui_rows:
             print(
                 f"\n{len(oui_rows)} OUI parent match(es) "
-                f"({':'.join(needle.split(':')[:3])}):"
+                f"({oui_prefix}):"
             )
             for r in oui_rows:
                 _print_identifier_row(r)

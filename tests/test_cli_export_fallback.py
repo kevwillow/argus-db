@@ -45,6 +45,7 @@ import csv
 import io
 import json
 import shutil
+import sqlite3
 import subprocess
 import sys
 from contextlib import redirect_stdout, redirect_stderr
@@ -72,10 +73,10 @@ CSV_COLUMNS = [
 # json.load()['_meta'] on each JSON feed):
 #
 #   argus_export.csv                          schema_version=35,
-#                                             exported_at=2026-12-12T13:56:23Z
-#   argus_export.json                         2026-12-12T13:56:23Z
-#   argus_export_high_confidence.json         2026-12-12T13:56:23Z
-#   argus_export_behavioral_signatures.json   2026-12-12T13:56:25Z
+#                                             exported_at=2026-12-12T22:18:41Z
+#   argus_export.json                         2026-12-12T22:18:41Z
+#   argus_export_high_confidence.json         2026-12-12T22:18:41Z
+#   argus_export_behavioral_signatures.json   2026-12-12T22:18:44Z
 #
 # These are the values a fabricating implementation would hard-code, because
 # they are the values a developer sees on their own machine. If the synthetic
@@ -85,8 +86,8 @@ CSV_COLUMNS = [
 # the tests assert BOTH that the fixture's values are reported AND that the
 # shipped ones are absent.
 SHIPPED_SCHEMA_VERSION = "35"
-SHIPPED_EXPORTED_AT = "2026-12-12T13:56:23Z"
-SHIPPED_BEHAVIORAL_EXPORTED_AT = "2026-12-12T13:56:25Z"
+SHIPPED_EXPORTED_AT = "2026-12-12T22:18:41Z"
+SHIPPED_BEHAVIORAL_EXPORTED_AT = "2026-12-12T22:18:44Z"
 
 FIXTURE_SCHEMA_VERSION = "97"
 FIXTURE_EXPORTED_AT = "1999-01-02T03:04:05Z"
@@ -728,7 +729,7 @@ def test_status_reports_the_files_exported_at_not_a_hard_coded_one(
     assert rc == 0, out
     line = _line_starting(out, "Exported at:")
     assert line == f"Exported at: {FIXTURE_EXPORTED_AT} (argus_export.csv)", line
-    # Kills `exported_at = "2026-12-12T13:56:23Z"` wherever it is planted:
+    # Kills `exported_at = "2026-12-12T22:18:41Z"` wherever it is planted:
     # the shipped stamps appear nowhere in the whole of stdout.
     assert SHIPPED_EXPORTED_AT not in out, out
     assert SHIPPED_BEHAVIORAL_EXPORTED_AT not in out, out
@@ -740,8 +741,8 @@ def test_status_reports_each_json_feeds_own_exported_at(
     """There is no single repo-wide exported_at, so nothing may print one.
 
     Measured on the shipped exports: the CSV and two JSON feeds carry
-    2026-12-12T13:56:23Z, but argus_export_behavioral_signatures.json carries
-    2026-12-12T13:56:25Z. The fixture reproduces that divergence with its own
+    2026-12-12T22:18:41Z, but argus_export_behavioral_signatures.json carries
+    2026-12-12T22:18:44Z. The fixture reproduces that divergence with its own
     values, and each feed must be stamped from its own file.
     """
     rc, out, _ = _run_inproc("--exports-dir", str(fake_exports), "status")
@@ -1024,3 +1025,53 @@ def test_cmd_status_still_accepts_a_bare_two_attribute_namespace() -> None:
         rc = argus_cli.cmd_status(ns)
     assert rc == 0
     assert out.getvalue().startswith(f"Argus DB: {REAL_DB}")
+
+
+# ─── MAC spellings and current-first ordering (review, 2026-12-12) ─────────
+
+
+@pytest.mark.parametrize(
+    "spelling",
+    ["E4:AA:EA:80:A1:9B", "e4-aa-ea-80-a1-9b", "e4aaea80a19b", "e4aa.ea80.a19b"],
+)
+def test_exports_mode_any_mac_spelling_finds_the_oui_parent(
+    fake_exports: Path, no_default_db: Path, spelling: str
+) -> None:
+    rc, out, _ = _run_inproc("--exports-dir", str(fake_exports), "query", spelling)
+    assert rc == 0, out
+    assert "1 OUI parent match(es) (e4:aa:ea):" in out, out
+
+
+def test_mac_form_leaves_non_mac_needles_alone() -> None:
+    assert argus_cli._mac_form("e4aaea80a19b") == "e4:aa:ea:80:a1:9b"
+    assert argus_cli._mac_form("e4:aa:ea") is None
+    assert argus_cli._mac_form("e4aaea80a19") is None
+    assert argus_cli._mac_form("flocksafety") is None
+
+
+def test_db_mode_lists_current_rows_before_replaced_ones(tmp_path: Path) -> None:
+    db = tmp_path / "t.db"
+    conn = sqlite3.connect(db)
+    conn.execute(
+        "CREATE TABLE identifiers (id INTEGER PRIMARY KEY, identifier TEXT, "
+        "identifier_type TEXT, device_category TEXT, manufacturer TEXT, model TEXT, "
+        "confidence INTEGER, source_url TEXT, source_type TEXT, source_excerpt TEXT, "
+        "geographic_scope TEXT, first_seen TEXT, last_verified TEXT, notes TEXT, "
+        "superseded_by INTEGER)"
+    )
+    conn.executemany(
+        "INSERT INTO identifiers (id, identifier, identifier_type, manufacturer, "
+        "superseded_by) VALUES (?, ?, ?, ?, ?)",
+        [
+            (1, "aa:bb:cc:dd:ee:ff", "mac", "Old Co", 2),
+            (2, "aa:bb:cc:dd:ee:ff", "mac", "New Co", None),
+            (3, "aa:bb:cc", "oui", "Old Oui", 4),
+            (4, "AA:BB:CC", "oui", "New Oui", None),
+        ],
+    )
+    conn.commit()
+    conn.close()
+    rc, out, _ = _run_inproc("--db-path", str(db), "query", "AA-BB-CC-DD-EE-FF")
+    assert rc == 0, out
+    assert out.index("New Co") < out.index("Old Co"), out
+    assert out.index("New Oui") < out.index("Old Oui"), out
