@@ -119,7 +119,7 @@ def make_banner(path, W=1280, H=320):
     avail = w - x - PAD                       # hard right bound; nothing may exceed it
 
     tagline = "Open-source database of surveillance equipment identifiers"
-    facts   = "45,809 identifiers   \u00b7   261 manufacturers   \u00b7   98 sources   \u00b7   full provenance"
+    facts   = "45,806 identifiers   \u00b7   261 manufacturers   \u00b7   98 sources   \u00b7   full provenance"
 
     f_word = fit(d, "ARGUS", "bold",    int(h * 0.255), avail)
     f_sub  = fit(d, tagline, "regular", int(h * 0.085), avail)
