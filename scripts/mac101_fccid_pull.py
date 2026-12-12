@@ -32,7 +32,7 @@ from pathlib import Path
 import requests
 from bs4 import BeautifulSoup
 
-ARGUS_ROOT = Path('/home/kev/argus-internal/argus')
+ARGUS_ROOT = Path.home() / 'argus-internal' / 'argus'
 WORK_DIR = ARGUS_ROOT / 'extraction_outputs' / 'fccid_io_admission'
 RAW_FCCID = ARGUS_ROOT / 'raw' / 'fccid_io'
 RAW_FCC_EAS = ARGUS_ROOT / 'raw' / 'fcc_eas_filings'

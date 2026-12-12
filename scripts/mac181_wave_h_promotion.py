@@ -19,12 +19,14 @@ amendment-log binding via BIBLE_AMENDMENTS.md.
 """
 
 import json
+import os
 import sqlite3
 import sys
 from datetime import datetime, timezone
 
-DB_PATH = '/home/kev/argus/db/argus.db'
-WAVE_H_DIR = '/home/kev/argus/extraction_outputs/wave_h_pre_v1'
+_REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DB_PATH = os.path.join(_REPO, 'db', 'argus.db')
+WAVE_H_DIR = os.path.join(_REPO, 'extraction_outputs', 'wave_h_pre_v1')
 
 NOW_UTC = datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S')
 

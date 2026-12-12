@@ -12,7 +12,7 @@ is unchanged -- proven by sha256 byte-identical hash of the scratch DB
 before and after run 2.
 
 Hard rules (from brief):
-  - Read /home/kev/argus/db/argus.db in mode=ro for the source copy.
+  - Read db/argus.db in mode=ro for the source copy.
   - Use a scratch copy at SCRATCH_DB so canonical is never touched.
   - schema_version must be unchanged at 35.
   - active / total row counts must be unchanged at DELTA = 0.
