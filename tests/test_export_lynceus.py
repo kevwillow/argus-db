@@ -1872,3 +1872,17 @@ def test_pi_self_exclude_covers_mac_types_case_insensitively() -> None:
     assert matches_pi_self_exclude("2c:cf:67", "oui")
     assert matches_pi_self_exclude("88:a2:9e:00:00:01", "bssid")
     assert not matches_pi_self_exclude("aa:bb:cc", "oui")
+
+
+@pytest.mark.parametrize(
+    "pattern, expected",
+    [
+        ("(?i)^foo(bar)baz.*", ["foobarbaz"]),
+        ("(?i)^prefix(?:a|b)suffix.*", ["prefixasuffix", "prefixbsuffix"]),
+        ("(?i)^foo(?=x)bar.*", ["foo"]),
+    ],
+)
+def test_mandatory_groups_are_rendered_not_skipped(pattern, expected) -> None:
+    """A group's text is part of every match (review, 2026-12-12): skipping it
+    emitted `foobaz` for `foo(bar)baz`, a stem the pattern never matches."""
+    assert _ssid_pattern_to_substring(pattern) == expected

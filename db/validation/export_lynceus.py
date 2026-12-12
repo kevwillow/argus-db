@@ -8,7 +8,7 @@ Generates the four §6 Phase 5 #5 / §9 item 2 deliverables in ``argus/exports/`
 2. ``argus_export_high_confidence.json`` — Lynceus-consumable, confidence
    floor 70, applies §8.4 / §11 #12 Pi self-exclude OUI ban + CP7 filter
    (and rejects ``geographic_scope IN ('unknown', NULL)`` per CP7).
-3. ``argus_export.csv`` — human-readable, all 63 active canonical rows
+3. ``argus_export.csv`` — human-readable, all active canonical rows
    (no Lynceus filtering).
 4. ``coverage_report.md`` — coverage matrix + gap analysis + §9 item 9
    "Dropped from Lynceus export" tally reconciliation against the
@@ -1036,11 +1036,11 @@ def _drop_redundant_stems(stems: list[str]) -> list[str]:
 def _parse_stems(s: str) -> list[str] | None:
     """Walk ``s`` collecting emitted stems.
 
-    Skips `[_-]?` optional delimiter blocks.  Splits on mandatory
-    `(a|b|...)` groups (each branch must be a literal run; any branch
-    whose own leading literal is truncated by an internal metachar
-    returns None — the row is FP-held, because that branch is not
-    safely renderable as a substring stem).
+    Expands `[_-]?` blocks into every separator form.  Skips optional
+    `(...)?` groups and inline flags such as `(?i)`.  Renders mandatory
+    `(...)` and `(?:...)` groups, one stem per `|` branch.  A branch that
+    holds any other metachar returns None: the row is FP-held, because that
+    branch is not safely renderable as a substring stem.
 
     Returns the list of emitted stems (one per branch in the cartesian
     product of nested alternations), or ``None`` when FP-held.  MAC-752.
@@ -1069,81 +1069,84 @@ def _parse_stems(s: str) -> list[str] | None:
                 pos = close + 2
                 continue
             inner = s[pos + 1:close]
-            # Non-capturing / flag group `(?:...)` or `(??...)`?  Skip the
-            # body but stay at the close paren so trailing content can still
-            # attach.
-            if inner.startswith("?"):
-                pos = close + 1
-                continue
-            if "|" in inner:
-                # Mandatory alternation: split into branches and concat.
-                branches = inner.split("|")
-                new_stems: list[str] = []
-                for prefix in stems:
-                    for branch in branches:
-                        branch_chars: list[str] = []
-                        has_metachar = False
-                        for c in branch:
-                            if c in _SSID_STEM_METACHARS:
-                                has_metachar = True
-                                break
-                            branch_chars.append(c)
-                        # Branch whose own leading literal is truncated by
-                        # an internal metachar: the bare prefix is a magnet.
-                        # The CEO allowed "render fully OR FP-hold the row"
-                        # (Finding B).  We render fully (concat the prefix
-                        # with the rest of the branch up to the next
-                        # metachar) — the truncated bare prefix never ships.
-                        # But if the branch has its OWN internal metachar
-                        # beyond the leading run (e.g. `wifi[_-]?pineapple`
-                        # → leading `wifi`, internal `[`), the branch
-                        # stem after the prefix concatenation would itself
-                        # truncate.  We continue past the metachar by
-                        # walking through optional blocks the same way the
-                        # main loop does; if that walk also hits a
-                        # non-optional metachar, we return None below.
-                        if has_metachar:
-                            # Try to render the branch FULLY: walk past
-                            # `[_-]?` optional blocks inside the branch.
-                            variants: list[str] = [prefix]
-                            bpos = 0
-                            bn = len(branch)
-                            while bpos < bn:
-                                bc = branch[bpos]
-                                if bc == "[":
-                                    bend = branch.find("]", bpos)
-                                    if bend == -1:
-                                        return None
-                                    binner = branch[bpos + 1:bend]
-                                    if (
-                                        set(binner) <= {"_", "-"}
-                                        and bend + 1 < bn
-                                        and branch[bend + 1] == "?"
-                                    ):
-                                        variants = [v + x for v in variants
-                                                    for x in _sep_options(binner)]
-                                        bpos = bend + 2
-                                        continue
-                                    else:
-                                        return None
-                                elif bc in _SSID_STEM_METACHARS:
+            # Non-capturing group `(?:...)`: same as a capturing group.
+            if inner.startswith("?:"):
+                inner = inner[2:]
+            elif inner.startswith("?"):
+                # Inline flag group such as `(?i)` matches no text: skip it.
+                if inner[1:].isalpha():
+                    pos = close + 1
+                    continue
+                # Lookaround or other special group: the literal run ends here.
+                break
+            # Mandatory group: its text is part of every match, so render it,
+            # split into branches (one branch when there is no `|`). Review
+            # 2026-12-12: `foo(bar)baz` used to emit `foobaz`, which the
+            # pattern does not match.
+            branches = inner.split("|")
+            new_stems: list[str] = []
+            for prefix in stems:
+                for branch in branches:
+                    branch_chars: list[str] = []
+                    has_metachar = False
+                    for c in branch:
+                        if c in _SSID_STEM_METACHARS:
+                            has_metachar = True
+                            break
+                        branch_chars.append(c)
+                    # Branch whose own leading literal is truncated by
+                    # an internal metachar: the bare prefix is a magnet.
+                    # The CEO allowed "render fully OR FP-hold the row"
+                    # (Finding B).  We render fully (concat the prefix
+                    # with the rest of the branch up to the next
+                    # metachar) — the truncated bare prefix never ships.
+                    # But if the branch has its OWN internal metachar
+                    # beyond the leading run (e.g. `wifi[_-]?pineapple`
+                    # → leading `wifi`, internal `[`), the branch
+                    # stem after the prefix concatenation would itself
+                    # truncate.  We continue past the metachar by
+                    # walking through optional blocks the same way the
+                    # main loop does; if that walk also hits a
+                    # non-optional metachar, we return None below.
+                    if has_metachar:
+                        # Try to render the branch FULLY: walk past
+                        # `[_-]?` optional blocks inside the branch.
+                        variants: list[str] = [prefix]
+                        bpos = 0
+                        bn = len(branch)
+                        while bpos < bn:
+                            bc = branch[bpos]
+                            if bc == "[":
+                                bend = branch.find("]", bpos)
+                                if bend == -1:
                                     return None
-                                variants = [v + bc for v in variants]
-                                bpos += 1
-                            for full_branch in variants:
-                                full_branch = full_branch.strip()
-                                if not full_branch:
+                                binner = branch[bpos + 1:bend]
+                                if (
+                                    set(binner) <= {"_", "-"}
+                                    and bend + 1 < bn
+                                    and branch[bend + 1] == "?"
+                                ):
+                                    variants = [v + x for v in variants
+                                                for x in _sep_options(binner)]
+                                    bpos = bend + 2
+                                    continue
+                                else:
                                     return None
-                                new_stems.append(full_branch)
-                        else:
-                            branch_stem = "".join(branch_chars).strip()
-                            if not branch_stem:
+                            elif bc in _SSID_STEM_METACHARS:
                                 return None
-                            new_stems.append(prefix + branch_stem)
-                stems = new_stems
-                pos = close + 1
-                continue
-            # Mandatory group without alternation: skip the body.
+                            variants = [v + bc for v in variants]
+                            bpos += 1
+                        for full_branch in variants:
+                            full_branch = full_branch.strip()
+                            if not full_branch:
+                                return None
+                            new_stems.append(full_branch)
+                    else:
+                        branch_stem = "".join(branch_chars).strip()
+                        if not branch_stem:
+                            return None
+                        new_stems.append(prefix + branch_stem)
+            stems = new_stems
             pos = close + 1
             continue
         if ch == "[":
@@ -2179,7 +2182,7 @@ def _build_coverage_report_md(
     )
     md_parts.append(
         "2. **`argus_export.csv`**: rich-import feed. Full canonical row shape "
-        "with 15 columns including `argus_record_id` (SAR-10), `description` "
+        "including `argus_record_id` (SAR-10), `description` "
         "(CP8 flat, byte-identical to the JSON-feed `description` via shared "
         "`_format_description`), `first_seen`, `last_verified`. Unfiltered: all "
         "active rows regardless of CP7 filter. Operators apply geographic / "
@@ -2205,7 +2208,8 @@ def _build_coverage_report_md(
     )
     md_parts.append(
         "- **§11 #7 (provenance carry-through)**: every entry's `argus_record_id` "
-        "is the `identifiers.id` value; underlying provenance (`source_url`, "
+        "is a pattern key hashed from its type and normalized identifier, not a "
+        "row id (the CSV `id` column is the row id); underlying provenance (`source_url`, "
         "`source_excerpt`) lives unchanged on the cited row. The CSV export carries "
         "the full provenance fields."
     )
@@ -2215,8 +2219,9 @@ def _build_coverage_report_md(
         "schema drift is a halt. Halts at HB36: 0."
     )
     md_parts.append(
-        "- **§11 #12 (Pi self-exclude OUI)**: `b8:27:eb`, `dc:a6:32`, `e4:5f:01`, "
-        "`28:cd:c1` ban applied to `argus_export_high_confidence.json`; "
+        "- **§11 #12 (Pi self-exclude OUI)**: "
+        + ", ".join(f"`{o}`" for o in sorted(PI_SELF_EXCLUDE_OUIS))
+        + " ban applied to `argus_export_high_confidence.json`; "
         "tally bin `self_exclude_oui` populated. (HB36: 0 active Pi OUI rows; "
         "guard is in place for any future Phase-5 reopening.)"
     )
@@ -2342,7 +2347,7 @@ def _build_coverage_report_md(
     md_parts.append("")
     md_parts.append(
         "Single-axis tallies of the active canonical set, derived directly from the "
-        "63 active `identifiers` rows (no Talos filtering). These are the same rows "
+        f"{len(rows)} active `identifiers` rows (no Talos filtering). These are the same rows "
         "that flow to `argus_export.csv`."
     )
     md_parts.append("")
