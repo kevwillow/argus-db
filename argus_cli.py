@@ -103,7 +103,8 @@ def _open(db_path: Path) -> sqlite3.Connection:
     if not db_path.exists():
         raise SystemExit(
             f"argus_cli: database not found at {db_path}. "
-            "Run `python3 -m db.init_db` first."
+            "The canonical DB is not distributed; pass --source exports to "
+            "read the exports/ directory instead (see docs/engineering/SETUP.md)."
         )
     conn = sqlite3.connect(db_path)
     conn.row_factory = sqlite3.Row
@@ -428,10 +429,14 @@ def cmd_status(args: argparse.Namespace) -> int:
                 "SELECT name FROM sqlite_master WHERE type='table'"
             )
         }
-        version_row = conn.execute(
-            "SELECT version, name, applied_at "
-            "FROM schema_version ORDER BY version DESC LIMIT 1"
-        ).fetchone()
+        # schema_version and extraction_runs are read only when present: a
+        # partial DB reports the gap below instead of raising.
+        version_row = None
+        if "schema_version" in existing:
+            version_row = conn.execute(
+                "SELECT version, name, applied_at "
+                "FROM schema_version ORDER BY version DESC LIMIT 1"
+            ).fetchone()
 
         # Active vs. total identifier counts — SQL-derived per §6.4 (active =
         # superseded_by IS NULL). These anchors are computed live to prevent
@@ -470,10 +475,12 @@ def cmd_status(args: argparse.Namespace) -> int:
                     "WHERE query_default = 'hidden_arm'"
                 ).fetchone()[0]
 
-        last_run = conn.execute(
-            "SELECT id, agent_id, source_id, started_at, finished_at, status "
-            "FROM extraction_runs ORDER BY started_at DESC LIMIT 1"
-        ).fetchone()
+        last_run = None
+        if "extraction_runs" in existing:
+            last_run = conn.execute(
+                "SELECT id, agent_id, source_id, started_at, finished_at, status "
+                "FROM extraction_runs ORDER BY started_at DESC LIMIT 1"
+            ).fetchone()
 
         print(f"Argus DB: {db_path}")
         if version_row is not None:
@@ -548,7 +555,8 @@ def cmd_query(args: argparse.Namespace) -> int:
             oui_rows = conn.execute(
                 """
                 SELECT id, identifier, identifier_type, device_category,
-                       manufacturer, model, confidence, source_url, source_type
+                       manufacturer, model, confidence, source_url, source_type,
+                       superseded_by
                   FROM identifiers
                  WHERE identifier_type = 'oui'
                    AND LOWER(identifier) = ?
@@ -588,16 +596,19 @@ def _print_identifier_row(r: sqlite3.Row) -> None:
         print(f"    superseded_by={r['superseded_by']}")
 
 
+# Unimplemented commands exit 2 so a script or CI job cannot mistake them for
+# success.
 def cmd_export(args: argparse.Namespace) -> int:
-    print("export: not implemented in Phase 1 — see PROJECT_BIBLE.md §6 "
-          "Phase 5 / §7.5 for the export worker spec.")
-    return 0
+    print("export: not implemented in this CLI. The exports are built by "
+          "db/validation/export_lynceus.py (see PROJECT_BIBLE.md §7.5).",
+          file=sys.stderr)
+    return 2
 
 
 def cmd_validate(args: argparse.Namespace) -> int:
-    print("validate: not implemented in Phase 1 — see PROJECT_BIBLE.md §6 "
-          "Phase 5 / §7.4 for the validator spec.")
-    return 0
+    print("validate: not implemented in this CLI (see PROJECT_BIBLE.md §7.4).",
+          file=sys.stderr)
+    return 2
 
 
 # ─── argparse wiring ───────────────────────────────────────────────────────
