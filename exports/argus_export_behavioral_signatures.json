@@ -1,14 +1,14 @@
 {
   "_meta": {
     "argus_version": "35",
-    "exported_at": "2026-09-30T20:10:41Z",
-    "record_count": 132,
+    "exported_at": "2026-12-12T13:56:25Z",
+    "record_count": 129,
     "confidence_threshold": 70,
-    "argus_run_id": "260b5777-99c8-5f75-8023-f4012242e7f4",
+    "argus_run_id": "aab67658-1dce-556e-9933-d4bd34c4a3f4",
     "source_record_count": 214,
     "dropped_in_export": {
       "below_confidence_threshold": 76,
-      "unknown_category": 6
+      "unknown_category": 9
     }
   },
   "entries": [
@@ -581,13 +581,6 @@
       "argus_record_id": "4342cf502299bcc0"
     },
     {
-      "signature_name": "TP-Link M7350 / M7310 (Rayhunter-supported detectors)",
-      "cellular_generation": null,
-      "threshold_json": null,
-      "confidence": 85,
-      "argus_record_id": "441685b401151efb"
-    },
-    {
       "signature_name": "5796.5 MHz",
       "cellular_generation": null,
       "threshold_json": null,
@@ -991,13 +984,6 @@
       "argus_record_id": "846faa63d5a20d31"
     },
     {
-      "signature_name": "T-Mobile TMOHS1 (Wingtech-built hotspot, Rayhunter-supported detector)",
-      "cellular_generation": null,
-      "threshold_json": null,
-      "confidence": 85,
-      "argus_record_id": "85a334634dfe00af"
-    },
-    {
       "signature_name": "Incomplete SIB (SIB1 scheduling chain < 2)",
       "cellular_generation": null,
       "threshold_json": null,
@@ -1010,13 +996,6 @@
       "threshold_json": null,
       "confidence": 85,
       "argus_record_id": "86bc0d593f76e5d1"
-    },
-    {
-      "signature_name": "Wingtech CT2MHS01 (Americas hotspot, Rayhunter-supported detector)",
-      "cellular_generation": null,
-      "threshold_json": null,
-      "confidence": 85,
-      "argus_record_id": "88c28a11908aa326"
     },
     {
       "signature_name": "Detach Request (Type='re-attach not required') Cause #6",

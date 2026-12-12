@@ -142,11 +142,11 @@ DB_ONLY_SPECS = (
 # contract constants so the doc, the contract and this extractor state the same
 # numbers by construction. See export_contract.DUPLICATION_SENTENCE.
 #
-#   "45,779 distinct `argus_record_id` values across 45,809 rows: 15 ids are
+#   "45,776 distinct `argus_record_id` values across 45,806 rows: 15 ids are
 #    shared by more than one row, covering 45 rows in total."
 #
 # The old wording said "so 30 rows share an id with another row". 30 is the
-# SURPLUS (45,809 - 45,779), not the number of rows that share. It is forbidden
+# SURPLUS (45,806 - 45,776), not the number of rows that share. It is forbidden
 # below.
 DUPLICATION_CLAIM_RE = (
     r"([\d,]+)\s+distinct\s+`argus_record_id`\s+values\s+across\s+([\d,]+)\s+rows:\s*"

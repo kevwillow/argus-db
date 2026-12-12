@@ -1,5 +1,5 @@
 {
-  "pre_active_count": 45809,
+  "pre_active_count": 45806,
   "device_categories": [
     "alpr",
     "imsi_catcher",
@@ -47,14 +47,14 @@
     {
       "device_category": "alpr",
       "identifier_type": "oui",
-      "n": 44,
+      "n": 41,
       "n_by_source_type": {
         "crowdsourced": 37,
-        "primary_registry": 7
+        "primary_registry": 4
       },
       "min_conf": 60,
       "max_conf": 85,
-      "median_conf": 85.0,
+      "median_conf": 85,
       "row_ids": [
         449,
         22810,
@@ -96,10 +96,7 @@
         35635,
         44656,
         44675,
-        44676,
-        44828,
-        44829,
-        44830
+        44676
       ]
     },
     {
@@ -82633,18 +82630,6 @@
       "active_identifier_count": 1
     },
     {
-      "canonical_name": "ELSAG (Leonardo)",
-      "aliases_used": [
-        "ELSAG (Leonardo)"
-      ],
-      "fcc_grantees_count": 0,
-      "procurement_records_count": 0,
-      "deployment_observations_count": 0,
-      "council_minutes_matters_count": 0,
-      "high_corroboration": false,
-      "active_identifier_count": 2
-    },
-    {
       "canonical_name": "ELSIST S.r.l.",
       "aliases_used": [
         "ELSIST S.r.l."
@@ -100649,7 +100634,7 @@
       "deployment_observations_count": 82240,
       "council_minutes_matters_count": 0,
       "high_corroboration": false,
-      "active_identifier_count": 7
+      "active_identifier_count": 6
     },
     {
       "canonical_name": "Genetix Ltd",
@@ -252718,7 +252703,7 @@
       "ssid_pattern": 0,
       "ssid_pattern_fp_hold": 7,
       "device_fingerprint": 6,
-      "ble_local_name": 32,
+      "ble_local_name": 35,
       "ble_characteristic": 20,
       "product_family_codename": 235,
       "icao_24bit_address": 2,
@@ -252763,8 +252748,8 @@
       "imei_tac": 0,
       "excluded_source_type": 0
     },
-    "survivors": 997,
-    "reconciles": 45809,
+    "survivors": 991,
+    "reconciles": 45806,
     "drop_assignments": {
       "420": "unknown_category",
       "429": "unknown_category",
@@ -286993,6 +286978,8 @@
       "35616": "ble_local_name",
       "35617": "ble_local_name",
       "35665": "ble_characteristic",
+      "35667": "ble_local_name",
+      "35668": "ble_local_name",
       "35669": "product_family_codename",
       "35671": "rf_channel",
       "35672": "rf_channel",
@@ -294832,6 +294819,7 @@
       "44499": "ble_characteristic",
       "44500": "ble_characteristic",
       "44501": "ble_characteristic",
+      "44615": "ble_local_name",
       "44644": "unknown_category",
       "44645": "unknown_category",
       "44646": "unknown_category",
@@ -297589,12 +297577,12 @@
       "generic_reserved_uuid": 0,
       "procurement_only": 6,
       "self_exclude_oui": 0,
-      "below_confidence_threshold": 49,
+      "below_confidence_threshold": 48,
       "oversized_mac_range": 49,
       "ssid_pattern": 0,
       "ssid_pattern_fp_hold": 7,
       "device_fingerprint": 6,
-      "ble_local_name": 32,
+      "ble_local_name": 35,
       "ble_characteristic": 20,
       "product_family_codename": 235,
       "icao_24bit_address": 2,
@@ -297639,8 +297627,8 @@
       "imei_tac": 0,
       "excluded_source_type": 352
     },
-    "survivors": 596,
-    "reconciles": 45809,
+    "survivors": 591,
+    "reconciles": 45806,
     "drop_assignments": {
       "1": "excluded_source_type",
       "420": "unknown_category",
@@ -332240,6 +332228,8 @@
       "35634": "below_confidence_threshold",
       "35635": "below_confidence_threshold",
       "35665": "ble_characteristic",
+      "35667": "ble_local_name",
+      "35668": "ble_local_name",
       "35669": "product_family_codename",
       "35670": "excluded_source_type",
       "35671": "rf_channel",
@@ -340091,7 +340081,7 @@
       "44501": "ble_characteristic",
       "44613": "below_confidence_threshold",
       "44614": "below_confidence_threshold",
-      "44615": "below_confidence_threshold",
+      "44615": "ble_local_name",
       "44616": "below_confidence_threshold",
       "44617": "below_confidence_threshold",
       "44618": "excluded_source_type",
