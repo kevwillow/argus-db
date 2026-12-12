@@ -81,6 +81,16 @@ DEVICE_CATEGORIES: tuple[str, ...] = (
     "face_recog",
     "drone_detect",
     "unknown",
+    # Added by later migrations; the full list matches the identifiers.device_category
+    # CHECK constraint in db/schema.sql (review, 2026-12-12).
+    "automotive_telematics",
+    "cctv_camera",
+    "persistent_surveillance",
+    "through_wall_radar",
+    "network_surveillance",
+    "bluetooth_tracker",
+    "smart_lock",
+    "smart_home_hub",
 )
 
 IDENTIFIER_TYPES: tuple[str, ...] = (
@@ -120,6 +130,39 @@ IDENTIFIER_TYPES: tuple[str, ...] = (
     "wifi_frame_control_subtype",   # DROPPED
     "wifi_nan_param_signature",     # DROPPED
     "alpr_model",                   # DROPPED
+    # Added by later migrations; the full list matches the identifiers.identifier_type
+    # CHECK constraint in db/schema.sql (review, 2026-12-12).
+    "ble_protocol_byte_table",
+    "ble_service_uuid",
+    "ble_company_id",
+    "frequency_band",
+    "ble_protocol_byte",
+    "operator_profile",
+    "x509_cert_sha256_prefix",
+    "ble_adv_interval",
+    "ble_payload_offset",
+    "firmware_sha256_hash",
+    "network_endpoint",
+    "firmware_image_variant",
+    "qualcomm_chip_format_id",
+    "firmware_branded_string",
+    "asdstan_message_type",
+    "asdstan_enum_value",
+    "dji_protocol_struct_format",
+    "gpt_partition_uuid",
+    "chipset_codename",
+    "firmware_build_string",
+    "firmware_build_uuid",
+    "windows_installer_productcode_vendor_registered",
+    "windows_com_clsid_vendor_registered",
+    "vendor_document_uuid_cloud_reference",
+    "vendor_controlled_hostname",
+    "vendor_cloud_endpoint_url",
+    "vendor_controlled_hostname_deprecated",
+    "fcc_grantee_code",
+    "equipment_class_code",
+    "imei_tac",
+    "network_discovery_protocol_pattern",
 )
 
 
@@ -476,6 +519,18 @@ def _compute_cells(rows: list[ActiveRow]) -> list[CellStats]:
         key = (r.device_category, r.identifier_type)
         by_cell.setdefault(key, []).append(r)
 
+    # A row outside the declared enums would vanish from the matrix silently, so
+    # the report would undercount (review, 2026-12-12: 23,632 of 45,809 shown).
+    unknown_keys = sorted(
+        k for k in by_cell
+        if k[0] not in DEVICE_CATEGORIES or k[1] not in IDENTIFIER_TYPES
+    )
+    if unknown_keys:
+        raise ValueError(
+            "coverage matrix enums are missing values present in active rows: "
+            f"{unknown_keys}; add them to DEVICE_CATEGORIES / IDENTIFIER_TYPES"
+        )
+
     cells: list[CellStats] = []
     # Dense matrix: every (device_category, identifier_type) combo, even if 0.
     for dc in DEVICE_CATEGORIES:
@@ -766,60 +821,61 @@ def _parse_stems(s: str) -> list[str] | None:
                 pos = close + 2
                 continue
             inner = s[pos + 1:close]
-            if inner.startswith("?"):
-                pos = close + 1
-                continue
-            if "|" in inner:
-                branches = inner.split("|")
-                new_stems: list[str] = []
-                for prefix in stems:
-                    for branch in branches:
-                        branch_chars: list[str] = []
-                        has_metachar = False
-                        for c in branch:
-                            if c in _SSID_STEM_METACHARS:
-                                has_metachar = True
-                                break
-                            branch_chars.append(c)
-                        if has_metachar:
-                            variants: list[str] = [prefix]
-                            bpos = 0
-                            bn = len(branch)
-                            while bpos < bn:
-                                bc = branch[bpos]
-                                if bc == "[":
-                                    bend = branch.find("]", bpos)
-                                    if bend == -1:
-                                        return None
-                                    binner = branch[bpos + 1:bend]
-                                    if (
-                                        set(binner) <= {"_", "-"}
-                                        and bend + 1 < bn
-                                        and branch[bend + 1] == "?"
-                                    ):
-                                        variants = [v + x for v in variants
-                                                    for x in _sep_options(binner)]
-                                        bpos = bend + 2
-                                        continue
-                                    else:
-                                        return None
-                                elif bc in _SSID_STEM_METACHARS:
+            if inner.startswith("?:"):
+                inner = inner[2:]
+            elif inner.startswith("?"):
+                if inner[1:].isalpha():
+                    pos = close + 1
+                    continue
+                break
+            branches = inner.split("|")
+            new_stems: list[str] = []
+            for prefix in stems:
+                for branch in branches:
+                    branch_chars: list[str] = []
+                    has_metachar = False
+                    for c in branch:
+                        if c in _SSID_STEM_METACHARS:
+                            has_metachar = True
+                            break
+                        branch_chars.append(c)
+                    if has_metachar:
+                        variants: list[str] = [prefix]
+                        bpos = 0
+                        bn = len(branch)
+                        while bpos < bn:
+                            bc = branch[bpos]
+                            if bc == "[":
+                                bend = branch.find("]", bpos)
+                                if bend == -1:
                                     return None
-                                variants = [v + bc for v in variants]
-                                bpos += 1
-                            for full_branch in variants:
-                                full_branch = full_branch.strip()
-                                if not full_branch:
+                                binner = branch[bpos + 1:bend]
+                                if (
+                                    set(binner) <= {"_", "-"}
+                                    and bend + 1 < bn
+                                    and branch[bend + 1] == "?"
+                                ):
+                                    variants = [v + x for v in variants
+                                                for x in _sep_options(binner)]
+                                    bpos = bend + 2
+                                    continue
+                                else:
                                     return None
-                                new_stems.append(full_branch)
-                        else:
-                            branch_stem = "".join(branch_chars).strip()
-                            if not branch_stem:
+                            elif bc in _SSID_STEM_METACHARS:
                                 return None
-                            new_stems.append(prefix + branch_stem)
-                stems = new_stems
-                pos = close + 1
-                continue
+                            variants = [v + bc for v in variants]
+                            bpos += 1
+                        for full_branch in variants:
+                            full_branch = full_branch.strip()
+                            if not full_branch:
+                                return None
+                            new_stems.append(full_branch)
+                    else:
+                        branch_stem = "".join(branch_chars).strip()
+                        if not branch_stem:
+                            return None
+                        new_stems.append(prefix + branch_stem)
+            stems = new_stems
             pos = close + 1
             continue
         if ch == "[":
@@ -1349,15 +1405,9 @@ def report_to_markdown(report: CoverageMatrixReport) -> str:
     lines.append("## §6.1 Coverage matrix (rows × cols)")
     lines.append("")
     lines.append(
-        f"Rows = `device_category` enum ({len(DEVICE_CATEGORIES)} values, "
-        f"migration 0001 verbatim). "
-        f"Cols = `identifier_type` enum ({len(IDENTIFIER_TYPES)} values: 9 "
-        f"from migration 0001 + 3 from migration 0009 / CP13 — `ble_local_name`, "
-        f"`ble_characteristic`, `product_family_codename` — Wave G structural "
-        f"fidelity, all DROPPED-class for Lynceus + CP16 cluster from "
-        f"migrations 0011/0013/0014: 3 MAP — `ble_manufacturer_id`, "
-        f"`drone_id_prefix`, `wifi_aware_service_name` — and "
-        f"{len(DROPPED_REASONS)} DROPPED). "
+        f"Rows = `device_category` enum ({len(DEVICE_CATEGORIES)} values). "
+        f"Cols = `identifier_type` enum ({len(IDENTIFIER_TYPES)} values). "
+        f"Both match the `identifiers` CHECK constraints in `db/schema.sql`. "
         f"Cells show `n` only; per-source-type breakdown + confidence "
         f"distribution in the cell-detail table below."
     )
