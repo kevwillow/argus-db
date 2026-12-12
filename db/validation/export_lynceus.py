@@ -404,7 +404,9 @@ _DEVICE_CATEGORY_TO_SEVERITY_HISTORICAL: dict[str, str] = {
 
 # §8.4 / §11 #12 Pi self-exclude OUIs (the running-scanner hardware family).
 PI_SELF_EXCLUDE_OUIS: frozenset[str] = frozenset(
-    {"b8:27:eb", "dc:a6:32", "e4:5f:01", "28:cd:c1"}
+    # Every IEEE MA-L assignment to Raspberry Pi (registry 2026-07-28).
+    {"b8:27:eb", "dc:a6:32", "e4:5f:01", "28:cd:c1",
+     "d8:3a:dd", "88:a2:9e", "98:fe:54", "2c:cf:67"}
 )
 
 # CP19 (§7.5) — source_type values excluded from the high-confidence Lynceus
@@ -854,8 +856,28 @@ def _format_description(row: ActiveRow) -> str:
 _BLE_LOCAL_NAME_TEMPLATE_CHARS = "[]()?*+|<>%"
 
 
+# Mirrors coverage_matrix.py::matches_pi_self_exclude (_reconcile parity):
+# every MAC-shaped type, case-insensitive. The old check covered only
+# identifier_type == "oui", and only lower-case.
+def matches_pi_self_exclude(identifier: str, identifier_type: str) -> bool:
+    """Return True if identifier falls in the §8.4 Pi self-exclude OUI family."""
+    ident = identifier.lower()
+    if identifier_type == "oui":
+        return ident in PI_SELF_EXCLUDE_OUIS
+    if identifier_type in ("mac", "bssid"):
+        prefix = ":".join(ident.split(":")[:3])
+        return prefix in PI_SELF_EXCLUDE_OUIS
+    if identifier_type == "mac_range":
+        prefix = ":".join(ident.split(":")[:3])
+        return prefix in PI_SELF_EXCLUDE_OUIS
+    return False
+
+
 def _ble_local_name_is_template(value: str) -> bool:
-    return any(ch in value for ch in _BLE_LOCAL_NAME_TEMPLATE_CHARS)
+    # A trailing separator marks a prefix ("Flock-", "fi-walk-"), and an
+    # exact-name matcher would only fire on that literal (review, 2026-12-12).
+    return (any(ch in value for ch in _BLE_LOCAL_NAME_TEMPLATE_CHARS)
+            or value.endswith(("-", "_")))
 
 
 # CP51 (§4.4, MAC-517, MAC-752) — ssid_pattern → Lynceus 0.9.2 substring
@@ -988,6 +1010,29 @@ def _strict_base(s: str) -> str:
     return "".join(out).strip()
 
 
+def _sep_options(chars: str) -> tuple[str, ...]:
+    """An optional separator block `[_-]?` matches nothing or one of its
+    characters, so the stem must be emitted in each form: `arlo[_-]?cam`
+    gives arlocam, arlo_cam and arlo-cam. Emitting only `arlocam` never
+    matched a real SSID such as Arlo_Cam_1234 (review, 2026-12-12)."""
+    return ("", *dict.fromkeys(chars))
+
+
+def _drop_redundant_stems(stems: list[str]) -> list[str]:
+    """Drop a stem that contains another emitted stem (case-insensitive):
+    under substring matching it can never match anything the shorter one
+    misses. Keeps first-seen order."""
+    low = [x.lower() for x in stems]
+    out: list[str] = []
+    seen: set[str] = set()
+    for x, lx in zip(stems, low):
+        if lx in seen or any(o != lx and o in lx for o in low):
+            continue
+        seen.add(lx)
+        out.append(x)
+    return out
+
+
 def _parse_stems(s: str) -> list[str] | None:
     """Walk ``s`` collecting emitted stems.
 
@@ -1060,7 +1105,7 @@ def _parse_stems(s: str) -> list[str] | None:
                         if has_metachar:
                             # Try to render the branch FULLY: walk past
                             # `[_-]?` optional blocks inside the branch.
-                            full_branch_chars: list[str] = list(prefix)
+                            variants: list[str] = [prefix]
                             bpos = 0
                             bn = len(branch)
                             while bpos < bn:
@@ -1075,18 +1120,21 @@ def _parse_stems(s: str) -> list[str] | None:
                                         and bend + 1 < bn
                                         and branch[bend + 1] == "?"
                                     ):
+                                        variants = [v + x for v in variants
+                                                    for x in _sep_options(binner)]
                                         bpos = bend + 2
                                         continue
                                     else:
                                         return None
                                 elif bc in _SSID_STEM_METACHARS:
                                     return None
-                                full_branch_chars.append(bc)
+                                variants = [v + bc for v in variants]
                                 bpos += 1
-                            full_branch = "".join(full_branch_chars).strip()
-                            if not full_branch:
-                                return None
-                            new_stems.append(full_branch)
+                            for full_branch in variants:
+                                full_branch = full_branch.strip()
+                                if not full_branch:
+                                    return None
+                                new_stems.append(full_branch)
                         else:
                             branch_stem = "".join(branch_chars).strip()
                             if not branch_stem:
@@ -1104,7 +1152,8 @@ def _parse_stems(s: str) -> list[str] | None:
                 break
             inner = s[pos + 1:end]
             if set(inner) <= {"_", "-"} and end + 1 < n and s[end + 1] == "?":
-                pos = end + 2  # skip the `[_-]?` block
+                stems = [st + x for st in stems for x in _sep_options(inner)]
+                pos = end + 2
                 continue
             break  # required `[abc]` bracket — leading-literal run ends here
         if ch in _SSID_STEM_METACHARS:
@@ -1172,7 +1221,7 @@ def _ssid_pattern_to_substring(value: str) -> list[str] | None:
             if len(sb) < _SSID_STEM_MIN_LEN:
                 return None
             out.extend(stems)
-        return out or None
+        return _drop_redundant_stems(out) or None
 
     # Single-stem path: parse the whole string.  FP-hold check is on the
     # strict base of the WHOLE string so the MAC-517 `lpr` disposition
@@ -1186,7 +1235,7 @@ def _ssid_pattern_to_substring(value: str) -> list[str] | None:
         return None
     if len(sb) < _SSID_STEM_MIN_LEN:
         return None
-    return stems or None
+    return _drop_redundant_stems(stems) or None
 
 
 def _classify_row(
@@ -1305,10 +1354,8 @@ def _classify_row(
     if row.identifier in GENERIC_RESERVED_UUID_SUPPRESS:
         return "generic_reserved_uuid", []
     # §8.4 / §11 #12 — Pi self-exclude OUI list (high-confidence file only).
-    if (
-        apply_pi_self_exclude
-        and row.identifier_type == "oui"
-        and row.identifier in PI_SELF_EXCLUDE_OUIS
+    if apply_pi_self_exclude and matches_pi_self_exclude(
+        row.identifier, row.identifier_type
     ):
         return "self_exclude_oui", []
     # §7.5 — confidence floor. A NULL confidence (e.g. the Gate-1 v3 / MAC-334
