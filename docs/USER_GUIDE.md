@@ -32,7 +32,7 @@ Concrete examples of what's in the lexicon:
 
 Argus ships four export files. The source SQLite database (not distributed in the repository; see [`engineering/SETUP.md`](engineering/SETUP.md) §3.1) generates these exports; they're what you get and what downstream consumers read. Pick the one that matches your use case:
 
-### `exports/argus_export_high_confidence.json` (504 rows at v1.8.0)
+### `exports/argus_export_high_confidence.json` (504 rows)
 
 This is the strict export. It only contains rows where:
 
@@ -42,33 +42,33 @@ This is the strict export. It only contains rows where:
 
 **Use this export when:** you're feeding a runtime scanner (Lynceus) that's going to alert on matches. You want the false-positive rate to be as close to zero as feasible.
 
-### `exports/argus_export.json` (1,014 rows at v1.8.0)
+### `exports/argus_export.json` (1,035 rows)
 
 The standard export. Same shape as the high-confidence export, but with a looser confidence floor (≥30) and a US-scope filter applied.
 
 **Use this export when:** you want broader scanner coverage and you're willing to accept more false positives, or you're doing analytical work where you want to see the medium-confidence rows.
 
-### `exports/argus_export.csv` (43,126 data rows at v1.8.0)
+### `exports/argus_export.csv` (45,806 data rows)
 
 The rich-import export. All active rows, including the `device_category='unknown'` rows that don't ship in the JSON exports. Has 16 columns covering identifier, identifier_type, device_category, manufacturer, model, confidence, source_url, source_excerpt, source_type, geographic_scope, description, first_seen, last_verified, and audit metadata.
 
 **Use this export when:** you're hydrating a downstream watchlist with operator-side filters, doing analytical research, or building derivative tooling. Apply your own filters (geographic scope, device category, confidence floor) at import time; the CSV gives you everything and lets you decide what to keep.
 
-**CSV consumer note, read this before you parse.** Line 1 is a `# meta:` comment carrying schema version, export timestamp and `record_count=43126`, the canonical data-row count. Line 2 is the column header. The physical file is longer than the record count because quoted `notes` and `source_excerpt` fields contain embedded newlines.
+**CSV consumer note, read this before you parse.** Line 1 is a `# meta:` comment carrying schema version, export timestamp and `record_count=45806`, the canonical data-row count. Line 2 is the column header. The physical file is longer than the record count because quoted `notes` and `source_excerpt` fields contain embedded newlines.
 
-**Do not strip `#` lines to skip the header.** Nine `source_excerpt` values wrap onto a line that itself begins with `#`, so filtering every `#`-prefixed line cuts content out of the middle of those records: you get 43,124 rows instead of 43,126, and no error. Avoid `pandas.read_csv(comment='#')` for the same reason, since its `comment` argument discards the rest of any line from the first `#` onward and will truncate those fields. Skip exactly one line, then hand the rest to a real CSV parser:
+**Do not strip `#` lines to skip the header.** Nine `source_excerpt` values wrap onto a line that itself begins with `#`, so filtering every `#`-prefixed line cuts content out of the middle of those records: you get 45,804 rows instead of 45,806, and no error. Avoid `pandas.read_csv(comment='#')` for the same reason, since its `comment` argument discards the rest of any line from the first `#` onward and will truncate those fields. Skip exactly one line, then hand the rest to a real CSV parser:
 
 ```python
 import csv
 with open('exports/argus_export.csv', newline='', encoding='utf-8') as fh:
     next(fh)                      # the single '# meta:' line
     rows = list(csv.DictReader(fh))
-assert len(rows) == 43126
+assert len(rows) == 45806
 ```
 
-### `exports/argus_export_behavioral_signatures.json` (132 rows at v1.8.0)
+### `exports/argus_export_behavioral_signatures.json` (129 rows)
 
-The sibling export for cellular-band scanners. Where the other three exports key on wire-observable patterns (MACs, OUIs, BLE UUIDs, and the like), this one keys on cellular-control-plane behavioral patterns associated with IMSI-catcher detection. Rayhunter consumes this format. It draws from the 214 active behavioral-signature patterns; the 132 that meet the threshold rules ship in this export. The other 82 drop out: 76 sit below the confidence floor and 6 carry no device category.
+The sibling export for cellular-band scanners. Where the other three exports key on wire-observable patterns (MACs, OUIs, BLE UUIDs, and the like), this one keys on cellular-control-plane behavioral patterns associated with IMSI-catcher detection. Rayhunter consumes this format. It draws from the 214 active behavioral-signature patterns; the 129 that meet the threshold rules ship in this export. The other 85 drop out: 76 sit below the confidence floor and 9 carry no device category (3 of those are Rayhunter-supported modems, withdrawn because a detector's own hardware is never a target).
 
 ### What each row represents
 
@@ -124,7 +124,7 @@ You're running Lynceus or a similar RF security monitor and you want to alert wh
 2. For each row, match `pattern` + `pattern_type` against your scanner's observed identifiers. The shape is designed for direct integration; no transformation is needed.
 3. Enrich alerts with `description` + `argus_record_id`. The `argus_record_id` is the stable handle for the *pattern* across Argus version bumps, not a unique row id. The CSV carries 43,096 distinct `argus_record_id` values across 43,126 rows: 15 ids are shared by more than one row, covering 45 rows in total.
 4. Apply severity rules operator-side via your scanner's configuration. Argus does not ship severity rankings; that's intentionally an operator decision (a Flock camera in a friendly neighborhood and one in a hostile context warrant different responses).
-5. Honor the operator-stack self-exclude discipline: Argus operator-side hardware (Raspberry Pi OUIs, Rayhunter-supported modem VID:PIDs) MUST NOT appear in the high-confidence export and your scanner should NOT alert on its own hardware.
+5. Honor the operator-stack self-exclude discipline: Argus operator-side hardware (Raspberry Pi OUIs, Rayhunter-supported modem VID:PIDs) MUST NOT appear as a target in any export and your scanner should NOT alert on its own hardware.
 
 ### Pattern C: "Cross-reference regulatory and procurement data"
 
@@ -162,7 +162,7 @@ A few things Argus is deliberately not:
 - **Argus is a lexicon, not a monitor.** Lynceus or a similar scanner uses Argus's exports as its watchlist to detect what's nearby. To know whether there's a Hikvision camera 30 meters from you right now, you need a scanner; Argus alone can't tell you that.
 - **Argus keys to vendors and equipment categories, not individuals.** A given FCC grantee code maps to "Flock Safety, ALPR"; Argus doesn't track which neighborhoods Flock has cameras deployed in or identify individuals in deployment records.
 - **Argus excludes all PII by default.** Officer names, badge numbers, home addresses, and registered agents are held back. Ambiguous cases (where a name might belong to a person rather than a company) don't ship.
-- **Argus covers 169 manufacturers and 43,126 active identifiers** (vs 92 / 35,812 at v1.5.0), but misses many vendors shipping to US LE. Notable gaps: smaller regional ALPR vendors, long-tail body-cam OEMs, and most non-US drone vendors. Community contributions and per-cycle research waves close these gaps.
+- **Argus covers 261 manufacturers and 45,806 active identifiers** (vs 92 / 35,812 at v1.5.0), but misses many vendors shipping to US LE. Notable gaps: smaller regional ALPR vendors, long-tail body-cam OEMs, and most non-US drone vendors. Community contributions and per-cycle research waves close these gaps.
 - **Every identifier requires a citable public source.** If no source exists, the answer is "no record." The discipline framework blocks AI-driven fabrication; source-attestation checks gate every entry before publication.
 - **Vendor disputes route through GitHub issues.** Argus's doctrinal grounding is *Feist v. Rural Telephone Service* (factual data not copyrightable) + 17 USC §1201(j) (security research exemption) + 37 CFR §201.40(b) + nominative fair use.
 

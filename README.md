@@ -35,7 +35,7 @@
 
 | | | | |
 |---|--:|---|--:|
-| Active identifiers | **45,809** | Device categories | **20** |
+| Active identifiers | **45,806** | Device categories | **20** |
 | Manufacturers | **261** | Identifier types | **58** |
 | Upstream sources | **98** | Behavioral signatures | **214** |
 
@@ -86,7 +86,7 @@ identifier, model, description and notes, and a confidence floor. Every row expa
 provenance, source type, source URL, excerpt, first seen, last verified and notes.
 
 `notes` is machine-written and published verbatim, so the UI renders it rather than dumping it:
-45,634 of the 45,809 rows are JSON, 132 carry a prose suffix after the closing brace, 43 are plain text. The
+45,631 of the 45,806 rows are JSON, 132 carry a prose suffix after the closing brace, 43 are plain text. The
 GUI parses all four shapes, translates the key names to plain English, and groups them under
 Note, Attribution, Confidence and Provenance. Internal workflow fields (`dispatch`, `wave`,
 `session_admission`) are kept but demoted behind a disclosure, and the verbatim value is always
@@ -107,9 +107,9 @@ order reflects that. `model` is populated on 0.1% of rows and is deliberately no
 
 At v2.0.0:
 
-- **45,809 active canonical identifiers**, the things you query against (MAC ranges, BLE service UUIDs, FCC grantee codes, vendor-controlled hostnames, and more). v2.0.0 lands three migrations: `0065` adds 79 product-family codenames pulled from DJI and Digital Watchdog desktop software, `0066` adds 3 ALPR vendor OUIs (Genetec, Elsag), and `0067` adds 2,601 vendor hostnames found in Certificate Transparency logs. Active moves 43,126 → 45,809, the standard feed 1,014 → 1,017, high-confidence 504 → 507. Nothing was superseded, so the +2,683 is clean growth. Only the 3 ALPR OUIs reach the JSON feeds; the codenames and hostnames are export-dropped types, so they live in the CSV, the registry corpus and the GUI but not the scanner feeds. See the release notes below for the breakdown.
+- **45,806 active canonical identifiers**, the things you query against (MAC ranges, BLE service UUIDs, FCC grantee codes, vendor-controlled hostnames, and more). v2.0.0 lands three migrations: `0065` adds 79 product-family codenames pulled from DJI and Digital Watchdog desktop software, `0066` adds 3 ALPR vendor OUIs (Genetec, Elsag), and `0067` adds 2,601 vendor hostnames found in Certificate Transparency logs. Active moves 43,126 → 45,809, the standard feed 1,014 → 1,017, high-confidence 504 → 507. Nothing was superseded, so the +2,683 is clean growth. Only the 3 ALPR OUIs reach the JSON feeds; the codenames and hostnames are export-dropped types, so they live in the CSV, the registry corpus and the GUI but not the scanner feeds. See the release notes below for the breakdown.
 - **261 manufacturers**, surveillance vendors classified by what they make. 92 of those are OEM arms, the rebadging brands a parent vendor sells through, and they stay hidden from vendor lists by default.
-- **98 upstream sources.** Every identifier traces back to at least one of them. 44,874 of the 45,809 CSV rows cite that source with a direct `http(s)` URL you can open. The remaining 935 cite a non-URL provenance token instead: `wave_i_aggregate:` (660 rows), `apkcombo:` (188), `argus-internal:` (73), `APK extract:` (12), `manufacturer_app:` (2). 865 of them are `source_type='manufacturer_app'` rows whose upstream artifact is a vendor application package rather than a web page; the other 70 are `source_type='manufacturer_doc'` desktop product-family rows landed in v2.0.0. There is no page to link for any of them, so they are attributed and auditable but not one-click verifiable. [Provenance discipline](#provenance-discipline) decodes each token.
+- **98 upstream sources.** Every identifier traces back to at least one of them. 44,871 of the 45,806 CSV rows cite that source with a direct `http(s)` URL you can open. The remaining 935 cite a non-URL provenance token instead: `wave_i_aggregate:` (660 rows), `apkcombo:` (188), `argus-internal:` (73), `APK extract:` (12), `manufacturer_app:` (2). 865 of them are `source_type='manufacturer_app'` rows whose upstream artifact is a vendor application package rather than a web page; the other 70 are `source_type='manufacturer_doc'` desktop product-family rows landed in v2.0.0. There is no page to link for any of them, so they are attributed and auditable but not one-click verifiable. [Provenance discipline](#provenance-discipline) decodes each token.
 - **20 device categories**, what kind of surveillance equipment each identifier is associated with (ALPR, IMSI catcher, body cam, drone, CCTV camera, network surveillance, fleet telematics, Bluetooth tracker, smart lock, smart-home hub, etc.)
 - **58 identifier types**, the kinds of identifiers tracked (MAC, OUI, FCC grantee code, hostname, BLE UUID, IMEI TAC, network discovery protocol pattern, etc.)
 - **214 behavioral signatures**, cellular-control-plane patterns associated with IMSI-catcher detection.
@@ -122,16 +122,16 @@ A *manufacturer* is a vendor that ships surveillance equipment. A *device catego
 
 Argus ships four export files for downstream consumption. Pick the one that matches your use case.
 
-- **`exports/argus_export_high_confidence.json`** (507 records), runtime scanners (Lynceus). Strict confidence floor (≥70); excludes crowdsourced and inferred sources, except for named community Flock-hunt sources. Every record carries exactly four keys: `argus_record_id`, `description`, `pattern`, `pattern_type`. There is no severity field and no per-row confidence value in this feed. Severity ranking is deliberately left to the operator.
-- **`exports/argus_export.json`** (1,017 records), broader scanner watchlists. Looser confidence floor (≥30); US scope filter. Same four-key record shape as the high-confidence feed.
-- **`exports/argus_export.csv`** (45,809 records), bulk import, analysis, or re-derivation. All active rows. Apply your own filters at import.
-- **`exports/argus_export_behavioral_signatures.json`** (132 records), cellular-band scanners (Rayhunter). Different record shape from the other two JSON feeds: `argus_record_id`, `signature_name`, `cellular_generation`, `confidence`, `threshold_json`. `threshold_json` is populated on 55 of the 132 and null on the rest, and `cellular_generation` on 19 of the 132, so treat both as optional.
+- **`exports/argus_export_high_confidence.json`** (504 records), runtime scanners (Lynceus). Strict confidence floor (≥70); excludes crowdsourced and inferred sources, except for named community Flock-hunt sources. Every record carries exactly four keys: `argus_record_id`, `description`, `pattern`, `pattern_type`. There is no severity field and no per-row confidence value in this feed. Severity ranking is deliberately left to the operator.
+- **`exports/argus_export.json`** (1,035 records), broader scanner watchlists. Looser confidence floor (≥30); US scope filter. Same four-key record shape as the high-confidence feed.
+- **`exports/argus_export.csv`** (45,806 records), bulk import, analysis, or re-derivation. All active rows. Apply your own filters at import.
+- **`exports/argus_export_behavioral_signatures.json`** (129 records), cellular-band scanners (Rayhunter). Different record shape from the other two JSON feeds: `argus_record_id`, `signature_name`, `cellular_generation`, `confidence`, `threshold_json`. `threshold_json` is populated on 55 of the 129 and null on the rest, and `cellular_generation` on 19 of the 129, so treat both as optional.
 
 **Confidence scores in plain language:** confidence is on a 0-99 scale. Anything ≥70 is strong attribution from at least one canonical source. Anything ≥85 has been cross-corroborated by an independent second source. The high-confidence export is what you ship to a scanner that's going to alert; the rich CSV is what you query against when you want all the context.
 
-**`argus_record_id` is a pattern key, not a row id.** It is a 16-hex-char stable hash that survives export regeneration and source-attribution changes, which makes it the right handle for tracking a *pattern* across export versions. It is **not** unique per row. The CSV carries 45,779 distinct `argus_record_id` values across 45,809 rows: 15 ids are shared by more than one row, covering 45 rows in total. The most-shared id covers six rows. Do not use it as a primary key and do not join on it without expecting fan-out. For row identity, use the `id` column, which is the canonical `identifiers` row id.
+**`argus_record_id` is a pattern key, not a row id.** It is a 16-hex-char stable hash that survives export regeneration and source-attribution changes, which makes it the right handle for tracking a *pattern* across export versions. It is **not** unique per row. The CSV carries 45,776 distinct `argus_record_id` values across 45,806 rows: 15 ids are shared by more than one row, covering 45 rows in total. The most-shared id covers six rows. Do not use it as a primary key and do not join on it without expecting fan-out. For row identity, use the `id` column, which is the canonical `identifiers` row id.
 
-**Blank `confidence` means unscored, not zero.** 174 of the 45,809 CSV rows ship an empty `confidence`. That is a distinct state from an explicit `0`, which 262 rows do carry. The blank rows are otherwise fully provenanced: all 174 carry an `http(s)` `source_url`. Handle them as their own class. Coercing blank to `0` buckets 174 attributed rows as lowest-confidence; coercing to `100` ships them to a scanner. Neither is right, so filter them out explicitly or route them to review.
+**Blank `confidence` means unscored, not zero.** 174 of the 45,806 CSV rows ship an empty `confidence`. That is a distinct state from an explicit `0`, which 262 rows do carry. The blank rows are otherwise fully provenanced: all 174 carry an `http(s)` `source_url`. Handle them as their own class. Coercing blank to `0` buckets 174 attributed rows as lowest-confidence; coercing to `100` ships them to a scanner. Neither is right, so filter them out explicitly or route them to review.
 
 For walkthroughs (querying the CSV, building a watchlist, integrating with a scanner), see [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md). For the engineering setup, see [`docs/engineering/SETUP.md`](docs/engineering/SETUP.md).
 
@@ -208,7 +208,7 @@ Argus is designed as a producer of detection data for downstream RF-scanner cons
 - **[Rayhunter](https://github.com/EFForg/rayhunter)** (cellular IMSI-catcher detector on supported modems), consumes the behavioral signatures export.
 - **Operator-side combined deployment**, an operator may run Lynceus + Rayhunter together; the two exports are non-overlapping (wire-observable patterns vs cellular-control-plane behavior).
 
-**Operator-stack self-exclusion**: Argus operator-side hardware MUST NOT appear in the high-confidence export. That covers Lynceus host hardware (Raspberry Pi OUIs) and Rayhunter-supported modems (Orbic RC400L, FY UZ801, PinePhone Quectel, Wingtech CT2MHS01, T-Mobile TMOHS1, TP-Link M7350/M7310). This is mandatory regardless of source confidence.
+**Operator-stack self-exclusion**: Argus operator-side hardware MUST NOT appear as a detection target in any export feed. That covers Lynceus host hardware (Raspberry Pi OUIs) and Rayhunter-supported modems (Orbic RC400L, FY UZ801, PinePhone Quectel, Wingtech CT2MHS01, T-Mobile TMOHS1, TP-Link M7350/M7310). This is mandatory regardless of source confidence.
 
 ## Testing
 
@@ -274,7 +274,7 @@ Every active identifier traces back to:
 3. **A `confidence` integer** in 0-99 with corroboration-lift math when independent second sources arrive
 4. **Per-row `notes` JSON** carrying license posture, promotion-time citation, and audit-trail anchors
 
-**Non-URL `source_url` values.** 935 of the 45,809 CSV rows carry a provenance token in
+**Non-URL `source_url` values.** 935 of the 45,806 CSV rows carry a provenance token in
 `source_url` instead of a fetchable URL. 865 are `source_type='manufacturer_app'` rows whose
 upstream artifact is a vendor application package, not a web page; the other 70 are
 `source_type='manufacturer_doc'` desktop product-family rows landed in v2.0.0 (the

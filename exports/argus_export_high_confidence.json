@@ -1,21 +1,21 @@
 {
   "_meta": {
     "argus_version": "35",
-    "exported_at": "2026-09-30T20:10:38Z",
-    "record_count": 507,
+    "exported_at": "2026-12-12T13:56:23Z",
+    "record_count": 504,
     "confidence_threshold": 70,
     "geographic_scope_filter": [
       "US"
     ],
-    "argus_run_id": "2f50615e-cd59-5aa5-b3f1-97e14b00dcf6",
-    "source_record_count": 45809,
+    "argus_run_id": "f69d182e-72f3-51bd-93ce-d632c6193040",
+    "source_record_count": 45806,
     "dropped_in_export": {
       "unknown_category": 35901,
       "generic_reserved_uuid": 0,
       "ssid_pattern": 0,
       "ssid_pattern_fp_hold": 7,
       "device_fingerprint": 6,
-      "ble_local_name": 32,
+      "ble_local_name": 35,
       "ble_characteristic": 20,
       "product_family_codename": 235,
       "oversized_mac_range": 49,
@@ -61,9 +61,9 @@
       "imei_tac": 0,
       "procurement_only": 6,
       "self_exclude_oui": 0,
-      "below_confidence_threshold": 49,
+      "below_confidence_threshold": 48,
       "excluded_source_type": 352,
-      "geographic_scope_mismatch": 98
+      "geographic_scope_mismatch": 87
     },
     "ssid_pattern_emission": {
       "surviving_ssid_rows": 1,
@@ -518,12 +518,6 @@
       "argus_record_id": "1d9a2dc1707f4ac2"
     },
     {
-      "pattern": "00:0a:b1",
-      "pattern_type": "oui",
-      "description": "Genetec alpr",
-      "argus_record_id": "1de6dddda174cc81"
-    },
-    {
       "pattern": "1581F5BK",
       "pattern_type": "drone_id_prefix",
       "description": "DJI drone",
@@ -864,12 +858,6 @@
       "pattern_type": "ble_uuid",
       "description": "Verkada cctv_camera",
       "argus_record_id": "3cf3589f0841c21a"
-    },
-    {
-      "pattern": "00:40:de",
-      "pattern_type": "oui",
-      "description": "ELSAG (Leonardo) alpr",
-      "argus_record_id": "3d0dcfd933642c27"
     },
     {
       "pattern": "1748CH",
@@ -1440,12 +1428,6 @@
       "pattern_type": "drone_id_prefix",
       "description": "Leica Geosystems AG drone",
       "argus_record_id": "6b281f228c552457"
-    },
-    {
-      "pattern": "00:c0:c9",
-      "pattern_type": "oui",
-      "description": "ELSAG (Leonardo) alpr",
-      "argus_record_id": "6b2ddbd427878dde"
     },
     {
       "pattern": "98:df:82",
