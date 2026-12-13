@@ -1,10 +1,10 @@
 {
   "_meta": {
     "argus_version": "35",
-    "exported_at": "2026-12-13T05:21:55Z",
+    "exported_at": "2026-12-13T05:34:50Z",
     "record_count": 124,
     "confidence_threshold": 70,
-    "argus_run_id": "2492f4c5-82bc-55fb-a005-52ee8e9f9594",
+    "argus_run_id": "b92b11d3-900f-5de0-be80-f7313a936745",
     "source_record_count": 214,
     "dropped_in_export": {
       "below_confidence_threshold": 76,
