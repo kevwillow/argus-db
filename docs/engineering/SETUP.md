@@ -115,27 +115,25 @@ Expected first line: `1 exact match(es) for e4:aa:ea:80:a1:9b:` followed by a ro
 
 If both commands succeed, the database you supplied is wired up correctly. The same `query` command also works on a bare clone with no database, answering from `exports/argus_export.csv` through the fallback described in §3.1.
 
-## §4. Regenerate the database from migrations (optional)
+## §4. Create an empty database (optional)
 
-If you want to verify the migration pipeline produces the same shape, or you're preparing to extend the schema, you can rebuild a fresh DB from the migration ledger.
-
-> **Warning.** This creates a *fresh, empty* database, no row data. The ingest pipeline that populates rows from upstream sources is a separate step (§5). Don't overwrite `db/argus.db` unless you're prepared to re-run the ingest.
-
-Build into a throwaway path first:
+To get a database with the current schema and no rows, for example to try a schema change or to load data of your own:
 
 ```sh
 python3 -m db.init_db --db-path /tmp/argus_fresh.db
 ```
 
-This applies all 30 migrations idempotently (32 `.sql` files on disk; two slots: `0026` + `0026a` and `0029_cp36_identifiers_source_type_enum_parity` + `0029_cp36_j5_proxy_relabel` carry two files each, both applied at the same `schema_version` step). Confirm the resulting `schema_version`:
+This builds the schema from `db/schema.sql`, a generated dump of the canonical database's tables, indexes and `schema_version` ledger. Running it again on the same file changes nothing. Confirm the schema version:
 
 ```sh
 python3 -c "import sqlite3; print(sqlite3.connect('/tmp/argus_fresh.db').execute('SELECT MAX(version) FROM schema_version').fetchone()[0])"
 ```
 
-Expected output: `30`.
+Expected output: `35`.
 
-The migration files live at `db/migrations/0001_initial.sql` through `db/migrations/0030_cp37_*.sql`; the full ledger with applied-at timestamps is in [DATA_DICTIONARY.md](DATA_DICTIONARY.md) §4.13.
+> **Warning.** Don't point it at `db/argus.db` unless you mean to: `argus_cli.py` prefers a database at that path over the shipped exports, and an empty one answers every query with "No records".
+
+The files in `db/migrations/` are the history of how the canonical database reached its current state, not a way to rebuild it. From `0034` on they are data patches whose preconditions check exact canonical row counts, and several read maintainer-only files, so replaying them on an empty database stops at `0034`. A maintainer who changes the schema regenerates the dump with `python3 -m db.init_db --write-schema-from db/argus.db`; `tests/test_init_db.py` fails until they do.
 
 ## §5. Re-running the source-ingest pipeline (advanced)
 
@@ -143,12 +141,7 @@ Argus's identifier rows derive from public upstream sources (IEEE OUI registry, 
 
 Per-source ingest discipline, confidence bands, and the promotion-gate hard rule are documented in [METHODOLOGY.md](METHODOLOGY.md) §3 (sources hierarchy), §5 (confidence model), and §7 (provenance discipline). Per-source license posture is at [CREDITS.md](../../CREDITS.md).
 
-The source families that ship pinned dependency files:
-
-```sh
-pip install -r requirements-vendor-docs.txt   # vendor-companion-app static-analysis ingest
-pip install -r requirements-wigle.txt         # WiGLE planning state (currently inert; awaits operator-side WiGLE quota grant)
-```
+The repository ships no pinned dependency files for the source loaders. Each loader's imports name the packages it needs.
 
 There is no single "load all sources" command. Source-loading is per-source per-runbook, since most sources require operator decisions (which OUIs to ingest, which FCC grantee filters to apply, etc.). Regenerating from upstream is a separate research project rather than a setup step, and it is not a supported way to obtain the canonical row set. For a first-time user the exports under `exports/` are the intended entry point (§3), not the database.
 
@@ -216,9 +209,9 @@ For the canonical Lynceus integration shape (file paths, refresh cadence, `sever
 
 ## §10. Common gotchas
 
-- **README.md Quickstart references `requirements.txt`** which does not exist at the repo root. The two pinned-dependency files (`requirements-vendor-docs.txt`, `requirements-wigle.txt`) are domain-specific (vendor-app static analysis + WiGLE planning) and are not required for the read-path or for export regeneration. If you hit a `pip install -r requirements.txt` failure, skip that step; the read-path in §3 requires no install.
-- **Migration count grows per release**: at v1.0.0 there were 19 migrations; at v1.5.0 there were 27; at v1.6.2 there are 30 (32 `.sql` files; two slots: `0026`/`0026a` and `0029_cp36_identifiers_source_type_enum_parity`/`0029_cp36_j5_proxy_relabel` carry two files apiece). Migration numbering is sequential and append-only; older migrations don't change.
-- **`identifier_type` and `device_category` enums are CHECK-constrained**: 58 `identifier_type` values and 17 `device_category` values (CHECK-enum cardinality) as of v1.6.2. Adding new values requires a rebuild-pattern migration; see [BIBLE_AMENDMENTS.md](BIBLE_AMENDMENTS.md) Correction Pass entries (CP13/CP14/CP20/CP28/CP29/CP31/CP33/CP34/CP37) for the canonical examples. (Convention, per the README/SETUP stats discipline: these documents quote CHECK-enum cardinality, not populated cardinality; live populated counts at the v1.6.2 anchor were 49 / 16.)
+- **No install is needed for the read path.** `argus_cli.py`, `argus_gui.py` and the exports use the standard library only.
+- **Migrations are history, not a rebuild route** (§4). `db/migrations/` holds 62 `.sql` files; slots `0026` and `0029` carry two files apiece. Numbering is sequential and append-only; older migrations don't change.
+- **`identifier_type` and `device_category` enums are CHECK-constrained**: 58 `identifier_type` values and 20 `device_category` values (CHECK-enum cardinality) in `db/schema.sql`. Adding new values requires a rebuild-pattern migration; see [BIBLE_AMENDMENTS.md](BIBLE_AMENDMENTS.md) Correction Pass entries (CP13/CP14/CP20/CP28/CP29/CP31/CP33/CP34/CP37) for the canonical examples. (Convention, per the README/SETUP stats discipline: these documents quote CHECK-enum cardinality, not populated cardinality; live populated counts at the v1.6.2 anchor were 49 / 16.)
 - **Active vs total identifiers**: the `superseded_by` column tracks soft-deletes. Active rows are `superseded_by IS NULL`. Total = 41,890; active = 41,508; the gap (382 rows) is the post-MAC-217 tri-semantic mix: 342 successor-pointer demotes + 40 self-loop demotes (4 pre-MAC-217 PII self-loops + 36 MAC-291 §11 #1 strip self-loops). See [`docs/engineering/DATA_DICTIONARY.md`](DATA_DICTIONARY.md) §3.4.1.
 
 ---

@@ -49,7 +49,7 @@ in fact run:
 
   * the APK/XAPK corpus under ``raw/vendor_apps/`` -- ``_verify_apk_evidence``
     returns ``"apk_absent"`` when the binary is missing;
-  * ``/media/kev/Extreme SSD/.../opendata_fcc_3b3k-34jp_FULL.csv``
+  * ``opendata_fcc_3b3k-34jp_FULL.csv`` (off-repo; ``ARGUS_FCC_FULL_CSV``)
     (cohort3_drones ``FCC_CSV``) -- ``_frozen_fcc`` returns ``None`` when the
     SSD is not mounted, and the one test that reads it skips on its own
     ``FCC_CSV.exists()`` check;

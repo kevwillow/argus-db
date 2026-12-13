@@ -26,7 +26,7 @@ import sqlite3
 import zipfile
 from pathlib import Path
 
-ROOT = Path("/home/kev/argus")
+ROOT = Path(__file__).resolve().parents[2]
 UUID_RE = re.compile(
     rb"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
 )

@@ -1,21 +1,21 @@
 {
   "_meta": {
     "argus_version": "35",
-    "exported_at": "2026-09-30T20:10:38Z",
-    "record_count": 1017,
+    "exported_at": "2026-12-13T05:21:50Z",
+    "record_count": 1035,
     "confidence_threshold": 30,
     "geographic_scope_filter": [
       "US"
     ],
-    "argus_run_id": "2f50615e-cd59-5aa5-b3f1-97e14b00dcf6",
-    "source_record_count": 45809,
+    "argus_run_id": "f69d182e-72f3-51bd-93ce-d632c6193040",
+    "source_record_count": 45806,
     "dropped_in_export": {
       "unknown_category": 35901,
       "generic_reserved_uuid": 0,
       "ssid_pattern": 0,
       "ssid_pattern_fp_hold": 7,
       "device_fingerprint": 6,
-      "ble_local_name": 32,
+      "ble_local_name": 35,
       "ble_characteristic": 20,
       "product_family_codename": 235,
       "oversized_mac_range": 49,
@@ -67,8 +67,8 @@
     },
     "ssid_pattern_emission": {
       "surviving_ssid_rows": 34,
-      "substring_records": 54,
-      "split_expansions": 20,
+      "substring_records": 78,
+      "split_expansions": 44,
       "nocase_deduped": 0
     }
   },
@@ -938,12 +938,6 @@
       "argus_record_id": "1d9a2dc1707f4ac2"
     },
     {
-      "pattern": "00:0a:b1",
-      "pattern_type": "oui",
-      "description": "Genetec alpr",
-      "argus_record_id": "1de6dddda174cc81"
-    },
-    {
       "pattern": "1581F6Z9",
       "pattern_type": "drone_id_prefix",
       "description": "DJI drone",
@@ -1068,6 +1062,12 @@
       "pattern_type": "ble_uuid",
       "description": "Apple, Inc. bluetooth_tracker",
       "argus_record_id": "232efab03a39e1d7"
+    },
+    {
+      "pattern": "wyze-setup",
+      "pattern_type": "ssid_pattern",
+      "description": "Wyze cctv_camera",
+      "argus_record_id": "235145c25809e9af"
     },
     {
       "pattern": "e8ccbb38-9532-46a8-9fe5-1814df172e6f",
@@ -1196,6 +1196,12 @@
       "argus_record_id": "2961d80a36122760"
     },
     {
+      "pattern": "arlo-cam",
+      "pattern_type": "ssid_pattern",
+      "description": "Arlo cctv_camera",
+      "argus_record_id": "29deffb30b2321b7"
+    },
+    {
       "pattern": "1871CAUR00000",
       "pattern_type": "drone_id_prefix",
       "description": "Camflite drone",
@@ -1250,6 +1256,12 @@
       "argus_record_id": "2bf546340e5a73ea"
     },
     {
+      "pattern": "eufy_doorbell",
+      "pattern_type": "ssid_pattern",
+      "description": "Eufy/Anker cctv_camera",
+      "argus_record_id": "2c31fa4acb98cc77"
+    },
+    {
       "pattern": "d8ecdb0a-ddb6-4ffd-8f65-753cb9dc2e8a",
       "pattern_type": "ble_uuid",
       "description": "Jiobit (Life360, Inc.) gps_tracker",
@@ -1260,12 +1272,6 @@
       "pattern_type": "drone_id_prefix",
       "description": "DJI drone",
       "argus_record_id": "2cbd44bc32337605"
-    },
-    {
-      "pattern": "Penguin-",
-      "pattern_type": "ble_local_name",
-      "description": "Flock Safety alpr",
-      "argus_record_id": "2cc8711e72e0cdad"
     },
     {
       "pattern": "88:26:3f",
@@ -1452,6 +1458,12 @@
       "pattern_type": "ble_uuid",
       "description": "Fi (Barking Labs Corp) gps_tracker",
       "argus_record_id": "345707d2e292a3d4"
+    },
+    {
+      "pattern": "arlo_pro",
+      "pattern_type": "ssid_pattern",
+      "description": "Arlo cctv_camera",
+      "argus_record_id": "345889d71ad0a6a9"
     },
     {
       "pattern": "90:02:A9",
@@ -1670,12 +1682,6 @@
       "argus_record_id": "3cf3589f0841c21a"
     },
     {
-      "pattern": "00:40:de",
-      "pattern_type": "oui",
-      "description": "ELSAG (Leonardo) alpr",
-      "argus_record_id": "3d0dcfd933642c27"
-    },
-    {
       "pattern": "1748CH",
       "pattern_type": "drone_id_prefix",
       "description": "Autel Robotics drone",
@@ -1734,6 +1740,12 @@
       "pattern_type": "ble_uuid",
       "description": "Apple, Inc. bluetooth_tracker",
       "argus_record_id": "40dd5d7d5aeba106"
+    },
+    {
+      "pattern": "autel_evo",
+      "pattern_type": "ssid_pattern",
+      "description": "Autel Robotics drone",
+      "argus_record_id": "414a11be1459fd1c"
     },
     {
       "pattern": "179061002",
@@ -1902,6 +1914,12 @@
       "pattern_type": "drone_id_prefix",
       "description": "Ruko drone",
       "argus_record_id": "4a628fe1dd32029b"
+    },
+    {
+      "pattern": "wyze-doorbell",
+      "pattern_type": "ssid_pattern",
+      "description": "Wyze cctv_camera",
+      "argus_record_id": "4a8ccee19de81eaf"
     },
     {
       "pattern": "1701AGAS",
@@ -2324,6 +2342,12 @@
       "argus_record_id": "5a15545c78f88aed"
     },
     {
+      "pattern": "eufy-security",
+      "pattern_type": "ssid_pattern",
+      "description": "Eufy/Anker cctv_camera",
+      "argus_record_id": "5a3d609a7c39a3ce"
+    },
+    {
       "pattern": "1581F4XF",
       "pattern_type": "drone_id_prefix",
       "description": "DJI drone",
@@ -2702,12 +2726,6 @@
       "argus_record_id": "6b2b7231623dc970"
     },
     {
-      "pattern": "00:c0:c9",
-      "pattern_type": "oui",
-      "description": "ELSAG (Leonardo) alpr",
-      "argus_record_id": "6b2ddbd427878dde"
-    },
-    {
       "pattern": "24:B2:B9",
       "pattern_type": "oui",
       "description": "Flock Safety alpr",
@@ -2952,6 +2970,12 @@
       "pattern_type": "oui",
       "description": "DJI drone",
       "argus_record_id": "76619ed0f14e349c"
+    },
+    {
+      "pattern": "arlo_setup",
+      "pattern_type": "ssid_pattern",
+      "description": "Arlo cctv_camera",
+      "argus_record_id": "77078fe3e761ccab"
     },
     {
       "pattern": "179060802",
@@ -3276,6 +3300,18 @@
       "pattern_type": "ble_uuid",
       "description": "Samsara automotive_telematics",
       "argus_record_id": "83a7a1aa05eace9b"
+    },
+    {
+      "pattern": "arlo_cam",
+      "pattern_type": "ssid_pattern",
+      "description": "Arlo cctv_camera",
+      "argus_record_id": "83cb091b4f1fcae5"
+    },
+    {
+      "pattern": "autel-robotics",
+      "pattern_type": "ssid_pattern",
+      "description": "Autel Robotics drone",
+      "argus_record_id": "83dd66d63b45747f"
     },
     {
       "pattern": "00:1f:92",
@@ -3854,6 +3890,12 @@
       "argus_record_id": "98a2335dd288e4dc"
     },
     {
+      "pattern": "eufy_cam",
+      "pattern_type": "ssid_pattern",
+      "description": "Eufy/Anker cctv_camera",
+      "argus_record_id": "98ba42ce5d2f787e"
+    },
+    {
       "pattern": "anafi_",
       "pattern_type": "ssid_pattern",
       "description": "Parrot drone",
@@ -4070,6 +4112,12 @@
       "argus_record_id": "a201c5b9fb55eaab"
     },
     {
+      "pattern": "autel-evo",
+      "pattern_type": "ssid_pattern",
+      "description": "Autel Robotics drone",
+      "argus_record_id": "a207d124ff317165"
+    },
+    {
       "pattern": "AA2",
       "pattern_type": "drone_id_prefix",
       "description": "Applied Aeronautics drone",
@@ -4232,6 +4280,12 @@
       "argus_record_id": "aa8d42c9168f66fb"
     },
     {
+      "pattern": "eufy-doorbell",
+      "pattern_type": "ssid_pattern",
+      "description": "Eufy/Anker cctv_camera",
+      "argus_record_id": "ab68c2b8d3a69a10"
+    },
+    {
       "pattern": "17906090",
       "pattern_type": "drone_id_prefix",
       "description": "Hylio drone",
@@ -4260,6 +4314,12 @@
       "pattern_type": "oui",
       "description": "Hikvision cctv_camera",
       "argus_record_id": "aceca23e093aa5ab"
+    },
+    {
+      "pattern": "wyze_setup",
+      "pattern_type": "ssid_pattern",
+      "description": "Wyze cctv_camera",
+      "argus_record_id": "acfb43da97bdb12f"
     },
     {
       "pattern": "1971F4A19113",
@@ -4320,12 +4380,6 @@
       "pattern_type": "wifi_aware_service_name",
       "description": "Open Drone ID (ASTM F3411) drone",
       "argus_record_id": "aec2bca766980634"
-    },
-    {
-      "pattern": "Flock-",
-      "pattern_type": "ble_local_name",
-      "description": "Flock Safety alpr",
-      "argus_record_id": "aeec61e0728084ca"
     },
     {
       "pattern": "19375114",
@@ -4500,6 +4554,12 @@
       "pattern_type": "drone_id_prefix",
       "description": "Bwine drone",
       "argus_record_id": "b818a552744cc21f"
+    },
+    {
+      "pattern": "eufy_security",
+      "pattern_type": "ssid_pattern",
+      "description": "Eufy/Anker cctv_camera",
+      "argus_record_id": "b8414c798cb1f416"
     },
     {
       "pattern": "1875CF7GM2",
@@ -4686,6 +4746,12 @@
       "pattern_type": "drone_id_prefix",
       "description": "Skydio drone",
       "argus_record_id": "c126fe1d66424b05"
+    },
+    {
+      "pattern": "eufy-cam",
+      "pattern_type": "ssid_pattern",
+      "description": "Eufy/Anker cctv_camera",
+      "argus_record_id": "c14e10beae8ac6b8"
     },
     {
       "pattern": "2146BF33000000",
@@ -4898,6 +4964,12 @@
       "argus_record_id": "c9cf655a75f58969"
     },
     {
+      "pattern": "arlo-ultra",
+      "pattern_type": "ssid_pattern",
+      "description": "Arlo cctv_camera",
+      "argus_record_id": "ca2dc6f4dacd7b86"
+    },
+    {
       "pattern": "64:25:5e",
       "pattern_type": "oui",
       "description": "Observint Technologies, Inc. cctv_camera",
@@ -5024,6 +5096,12 @@
       "argus_record_id": "d0232d5e13f058ac"
     },
     {
+      "pattern": "wyze_doorbell",
+      "pattern_type": "ssid_pattern",
+      "description": "Wyze cctv_camera",
+      "argus_record_id": "d0392ab9a767e37b"
+    },
+    {
       "pattern": "1596F35",
       "pattern_type": "drone_id_prefix",
       "description": "Dronetag drone",
@@ -5138,6 +5216,12 @@
       "argus_record_id": "d30df38a13b98013"
     },
     {
+      "pattern": "arlo_ultra",
+      "pattern_type": "ssid_pattern",
+      "description": "Arlo cctv_camera",
+      "argus_record_id": "d3101861e745d613"
+    },
+    {
       "pattern": "1900CMAX2S00000",
       "pattern_type": "drone_id_prefix",
       "description": "Tucok drone",
@@ -5226,6 +5310,12 @@
       "pattern_type": "drone_id_prefix",
       "description": "Percepto AirMax drone",
       "argus_record_id": "d5281b903c29d431"
+    },
+    {
+      "pattern": "arlo-pro",
+      "pattern_type": "ssid_pattern",
+      "description": "Arlo cctv_camera",
+      "argus_record_id": "d5447cfabe666f68"
     },
     {
       "pattern": "1587A0570003000",
@@ -5606,10 +5696,10 @@
       "argus_record_id": "e4b48861ae8e4073"
     },
     {
-      "pattern": "fi-walk-",
-      "pattern_type": "ble_local_name",
-      "description": "Fi (Barking Labs Corp) gps_tracker",
-      "argus_record_id": "e4bcc093b92c20f2"
+      "pattern": "wyze_cam",
+      "pattern_type": "ssid_pattern",
+      "description": "Wyze cctv_camera",
+      "argus_record_id": "e4da688c8cc21679"
     },
     {
       "pattern": "9c:2f:9d",
@@ -5948,6 +6038,12 @@
       "argus_record_id": "f3ff1b2d55db94c2"
     },
     {
+      "pattern": "autel_robotics",
+      "pattern_type": "ssid_pattern",
+      "description": "Autel Robotics drone",
+      "argus_record_id": "f45b0d7d0cf8036d"
+    },
+    {
       "pattern": "20686S2",
       "pattern_type": "drone_id_prefix",
       "description": "Black Swift Technologies drone",
@@ -5976,6 +6072,12 @@
       "pattern_type": "ble_uuid",
       "description": "Samsung Electronics Co., Ltd. bluetooth_tracker",
       "argus_record_id": "f587915e314f3714"
+    },
+    {
+      "pattern": "arlo-setup",
+      "pattern_type": "ssid_pattern",
+      "description": "Arlo cctv_camera",
+      "argus_record_id": "f591d1e5bdc3cbe8"
     },
     {
       "pattern": "19027N0000",
@@ -6042,6 +6144,12 @@
       "pattern_type": "drone_id_prefix",
       "description": "XM2 Labs drone",
       "argus_record_id": "f93e6f6f1fc13957"
+    },
+    {
+      "pattern": "wyze-cam",
+      "pattern_type": "ssid_pattern",
+      "description": "Wyze cctv_camera",
+      "argus_record_id": "f96ac43a73ebcdee"
     },
     {
       "pattern": "1889ESP0000",
