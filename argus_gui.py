@@ -37,6 +37,7 @@ import argparse
 import csv
 import html
 import io
+import ipaddress
 import json
 import os
 import re
@@ -298,7 +299,6 @@ def split_notes(raw: str):
     except ValueError:
         return None, n, True
     return data, n[end:].strip(), False
-    return None, n, True
 
 
 MAX_LIST_ITEMS = 40          # the flat-list join was the one uncapped path
@@ -593,6 +593,16 @@ def clamp_page(raw, total: int) -> int:
     return min(max(1, page), last)
 
 
+def is_loopback_bind(host: str) -> bool:
+    """True when the bind address only answers on this machine."""
+    if host.lower() == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False                     # a host name: assume it is reachable
+
+
 def _hostport(host: str, port: int) -> str:
     return f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
 
@@ -707,7 +717,7 @@ def main() -> int:
                     help="read the SQLite database instead of the CSV export")
     ap.add_argument("--port", type=int, default=8787)
     ap.add_argument("--host", default="127.0.0.1",
-                    help="bind address; anything other than 127.0.0.1 exposes the UI")
+                    help="bind address; a non-loopback address exposes the UI")
     ap.add_argument("--allow-host", action="append", default=[], metavar="NAME",
                     help="extra host name or address browsers will use to reach a "
                          "non-loopback bind (repeatable), e.g. the machine's LAN IP")
@@ -735,7 +745,7 @@ def main() -> int:
     Handler.mfr_list = [m for m, _ in Counter(
         norm(r.get("manufacturer")) for r in rows if norm(r.get("manufacturer"))).most_common()]
 
-    if a.host != "127.0.0.1":
+    if not is_loopback_bind(a.host):
         print(f"WARNING: binding {a.host} exposes this UI beyond your machine.\n"
               f"         Argus is a surveillance-detection database; a shared instance\n"
               f"         accumulates a record of who searched which identifiers.\n", file=sys.stderr)

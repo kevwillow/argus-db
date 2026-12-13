@@ -20420,7 +20420,7 @@ These items were flagged by the MAC-45 coverage matrix as CP5 board-class but ar
 ## Behavioral-signatures export reconciliation (§9 item 9, CP18)
 
 Sibling export `argus_export_behavioral_signatures.json` per §7.5 CP18.
-`argus_run_id`: `2492f4c5-82bc-55fb-a005-52ee8e9f9594` (deterministic UUID5; stable across re-runs).
+`argus_run_id`: `b92b11d3-900f-5de0-be80-f7313a936745` (deterministic UUID5; stable across re-runs).
 
 - Source record count: **214** (rows in `behavioral_signatures` table)
 - Confidence threshold: **≥ 70**

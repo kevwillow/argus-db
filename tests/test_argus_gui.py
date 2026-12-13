@@ -565,6 +565,15 @@ def test_allowed_hosts_cover_wildcard_ipv6_uppercase_and_extra(gui):
     assert gui.browser_url("::1", 8787) == "http://[::1]:8787"
 
 
+@pytest.mark.parametrize("host,loopback", [
+    ("127.0.0.1", True), ("127.0.0.2", True), ("::1", True), ("localhost", True),
+    ("LocalHost", True), ("0.0.0.0", False), ("::", False), ("192.168.1.5", False),
+    ("box.lan", False),
+])
+def test_exposure_warning_skips_only_loopback_binds(gui, host, loopback):
+    assert gui.is_loopback_bind(host) is loopback
+
+
 def test_421_carries_the_security_headers(gui, rows):
     import http.client
     import threading

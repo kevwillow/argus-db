@@ -56,6 +56,9 @@ feed **132 -> 124**.
 - The SSID stem parser renders mandatory `(...)` and `(?:...)` groups instead of skipping them. No
   shipped pattern was affected.
 - Tracked scripts no longer carry hard-coded home-directory paths.
+- The behavioral feed's `argus_run_id` now changes when only a `threshold_json` value changes.
+- `argus_gui.py --host ::1` and `--host localhost` no longer print the exposure warning, which is
+  meant for non-loopback binds.
 - GUI, CLI and export-pipeline fixes from the same reviews landed in #4.
 
 ## v2.0.0 - 2026-09-30
