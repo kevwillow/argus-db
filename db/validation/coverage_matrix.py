@@ -81,6 +81,16 @@ DEVICE_CATEGORIES: tuple[str, ...] = (
     "face_recog",
     "drone_detect",
     "unknown",
+    # Added by later migrations; the full list matches the identifiers.device_category
+    # CHECK constraint in db/schema.sql (review, 2026-12-12).
+    "automotive_telematics",
+    "cctv_camera",
+    "persistent_surveillance",
+    "through_wall_radar",
+    "network_surveillance",
+    "bluetooth_tracker",
+    "smart_lock",
+    "smart_home_hub",
 )
 
 IDENTIFIER_TYPES: tuple[str, ...] = (
@@ -120,6 +130,39 @@ IDENTIFIER_TYPES: tuple[str, ...] = (
     "wifi_frame_control_subtype",   # DROPPED
     "wifi_nan_param_signature",     # DROPPED
     "alpr_model",                   # DROPPED
+    # Added by later migrations; the full list matches the identifiers.identifier_type
+    # CHECK constraint in db/schema.sql (review, 2026-12-12).
+    "ble_protocol_byte_table",
+    "ble_service_uuid",
+    "ble_company_id",
+    "frequency_band",
+    "ble_protocol_byte",
+    "operator_profile",
+    "x509_cert_sha256_prefix",
+    "ble_adv_interval",
+    "ble_payload_offset",
+    "firmware_sha256_hash",
+    "network_endpoint",
+    "firmware_image_variant",
+    "qualcomm_chip_format_id",
+    "firmware_branded_string",
+    "asdstan_message_type",
+    "asdstan_enum_value",
+    "dji_protocol_struct_format",
+    "gpt_partition_uuid",
+    "chipset_codename",
+    "firmware_build_string",
+    "firmware_build_uuid",
+    "windows_installer_productcode_vendor_registered",
+    "windows_com_clsid_vendor_registered",
+    "vendor_document_uuid_cloud_reference",
+    "vendor_controlled_hostname",
+    "vendor_cloud_endpoint_url",
+    "vendor_controlled_hostname_deprecated",
+    "fcc_grantee_code",
+    "equipment_class_code",
+    "imei_tac",
+    "network_discovery_protocol_pattern",
 )
 
 
@@ -239,7 +282,9 @@ SOURCE_TYPE_CEILINGS: dict[str, int] = {
 
 # §8.4 / §11 #12 Pi self-exclude OUIs.
 PI_SELF_EXCLUDE_OUIS: frozenset[str] = frozenset(
-    {"b8:27:eb", "dc:a6:32", "e4:5f:01", "28:cd:c1"}
+    # Every IEEE MA-L assignment to Raspberry Pi (registry 2026-07-28).
+    {"b8:27:eb", "dc:a6:32", "e4:5f:01", "28:cd:c1",
+     "d8:3a:dd", "88:a2:9e", "98:fe:54", "2c:cf:67"}
 )
 
 # CP19 (§7.5) — source_type values excluded from the high-confidence Lynceus
@@ -474,6 +519,18 @@ def _compute_cells(rows: list[ActiveRow]) -> list[CellStats]:
         key = (r.device_category, r.identifier_type)
         by_cell.setdefault(key, []).append(r)
 
+    # A row outside the declared enums would vanish from the matrix silently, so
+    # the report would undercount (review, 2026-12-12: 23,632 of 45,809 shown).
+    unknown_keys = sorted(
+        k for k in by_cell
+        if k[0] not in DEVICE_CATEGORIES or k[1] not in IDENTIFIER_TYPES
+    )
+    if unknown_keys:
+        raise ValueError(
+            "coverage matrix enums are missing values present in active rows: "
+            f"{unknown_keys}; add them to DEVICE_CATEGORIES / IDENTIFIER_TYPES"
+        )
+
     cells: list[CellStats] = []
     # Dense matrix: every (device_category, identifier_type) combo, even if 0.
     for dc in DEVICE_CATEGORIES:
@@ -674,7 +731,10 @@ _BLE_LOCAL_NAME_TEMPLATE_CHARS = "[]()?*+|<>%"
 
 
 def _ble_local_name_is_template(value: str) -> bool:
-    return any(ch in value for ch in _BLE_LOCAL_NAME_TEMPLATE_CHARS)
+    # A trailing separator marks a prefix ("Flock-", "fi-walk-"), and an
+    # exact-name matcher would only fire on that literal (review, 2026-12-12).
+    return (any(ch in value for ch in _BLE_LOCAL_NAME_TEMPLATE_CHARS)
+            or value.endswith(("-", "_")))
 
 
 # CP51 (§4.4, MAC-517, MAC-752) — ssid_pattern → Lynceus 0.9.2 substring
@@ -711,6 +771,30 @@ def _strict_base(s: str) -> str:
     return "".join(out).strip()
 
 
+# Mirrors export_lynceus.py (the _reconcile cross-check needs parity).
+def _sep_options(chars: str) -> tuple[str, ...]:
+    """An optional separator block `[_-]?` matches nothing or one of its
+    characters, so the stem must be emitted in each form: `arlo[_-]?cam`
+    gives arlocam, arlo_cam and arlo-cam. Emitting only `arlocam` never
+    matched a real SSID such as Arlo_Cam_1234 (review, 2026-12-12)."""
+    return ("", *dict.fromkeys(chars))
+
+
+def _drop_redundant_stems(stems: list[str]) -> list[str]:
+    """Drop a stem that contains another emitted stem (case-insensitive):
+    under substring matching it can never match anything the shorter one
+    misses. Keeps first-seen order."""
+    low = [x.lower() for x in stems]
+    out: list[str] = []
+    seen: set[str] = set()
+    for x, lx in zip(stems, low):
+        if lx in seen or any(o != lx and o in lx for o in low):
+            continue
+        seen.add(lx)
+        out.append(x)
+    return out
+
+
 def _parse_stems(s: str) -> list[str] | None:
     """Walk ``s`` collecting emitted stems.  See the canonical rule in
     db/validation/export_lynceus.py.  MAC-752.
@@ -737,57 +821,61 @@ def _parse_stems(s: str) -> list[str] | None:
                 pos = close + 2
                 continue
             inner = s[pos + 1:close]
-            if inner.startswith("?"):
-                pos = close + 1
-                continue
-            if "|" in inner:
-                branches = inner.split("|")
-                new_stems: list[str] = []
-                for prefix in stems:
-                    for branch in branches:
-                        branch_chars: list[str] = []
-                        has_metachar = False
-                        for c in branch:
-                            if c in _SSID_STEM_METACHARS:
-                                has_metachar = True
-                                break
-                            branch_chars.append(c)
-                        if has_metachar:
-                            full_branch_chars: list[str] = list(prefix)
-                            bpos = 0
-                            bn = len(branch)
-                            while bpos < bn:
-                                bc = branch[bpos]
-                                if bc == "[":
-                                    bend = branch.find("]", bpos)
-                                    if bend == -1:
-                                        return None
-                                    binner = branch[bpos + 1:bend]
-                                    if (
-                                        set(binner) <= {"_", "-"}
-                                        and bend + 1 < bn
-                                        and branch[bend + 1] == "?"
-                                    ):
-                                        bpos = bend + 2
-                                        continue
-                                    else:
-                                        return None
-                                elif bc in _SSID_STEM_METACHARS:
+            if inner.startswith("?:"):
+                inner = inner[2:]
+            elif inner.startswith("?"):
+                if inner[1:].isalpha():
+                    pos = close + 1
+                    continue
+                break
+            branches = inner.split("|")
+            new_stems: list[str] = []
+            for prefix in stems:
+                for branch in branches:
+                    branch_chars: list[str] = []
+                    has_metachar = False
+                    for c in branch:
+                        if c in _SSID_STEM_METACHARS:
+                            has_metachar = True
+                            break
+                        branch_chars.append(c)
+                    if has_metachar:
+                        variants: list[str] = [prefix]
+                        bpos = 0
+                        bn = len(branch)
+                        while bpos < bn:
+                            bc = branch[bpos]
+                            if bc == "[":
+                                bend = branch.find("]", bpos)
+                                if bend == -1:
                                     return None
-                                full_branch_chars.append(bc)
-                                bpos += 1
-                            full_branch = "".join(full_branch_chars).strip()
+                                binner = branch[bpos + 1:bend]
+                                if (
+                                    set(binner) <= {"_", "-"}
+                                    and bend + 1 < bn
+                                    and branch[bend + 1] == "?"
+                                ):
+                                    variants = [v + x for v in variants
+                                                for x in _sep_options(binner)]
+                                    bpos = bend + 2
+                                    continue
+                                else:
+                                    return None
+                            elif bc in _SSID_STEM_METACHARS:
+                                return None
+                            variants = [v + bc for v in variants]
+                            bpos += 1
+                        for full_branch in variants:
+                            full_branch = full_branch.strip()
                             if not full_branch:
                                 return None
                             new_stems.append(full_branch)
-                        else:
-                            branch_stem = "".join(branch_chars).strip()
-                            if not branch_stem:
-                                return None
-                            new_stems.append(prefix + branch_stem)
-                stems = new_stems
-                pos = close + 1
-                continue
+                    else:
+                        branch_stem = "".join(branch_chars).strip()
+                        if not branch_stem:
+                            return None
+                        new_stems.append(prefix + branch_stem)
+            stems = new_stems
             pos = close + 1
             continue
         if ch == "[":
@@ -796,6 +884,7 @@ def _parse_stems(s: str) -> list[str] | None:
                 break
             inner = s[pos + 1:end]
             if set(inner) <= {"_", "-"} and end + 1 < n and s[end + 1] == "?":
+                stems = [st + x for st in stems for x in _sep_options(inner)]
                 pos = end + 2
                 continue
             break
@@ -851,7 +940,7 @@ def _ssid_pattern_to_substring(value: str) -> list[str] | None:
             if len(sb) < _SSID_STEM_MIN_LEN:
                 return None
             out.extend(stems)
-        return out or None
+        return _drop_redundant_stems(out) or None
 
     stems = _parse_stems(s)
     if stems is None:
@@ -861,7 +950,7 @@ def _ssid_pattern_to_substring(value: str) -> list[str] | None:
         return None
     if len(sb) < _SSID_STEM_MIN_LEN:
         return None
-    return stems or None
+    return _drop_redundant_stems(stems) or None
 
 
 def _assign_drop_bin(
@@ -1316,15 +1405,9 @@ def report_to_markdown(report: CoverageMatrixReport) -> str:
     lines.append("## §6.1 Coverage matrix (rows × cols)")
     lines.append("")
     lines.append(
-        f"Rows = `device_category` enum ({len(DEVICE_CATEGORIES)} values, "
-        f"migration 0001 verbatim). "
-        f"Cols = `identifier_type` enum ({len(IDENTIFIER_TYPES)} values: 9 "
-        f"from migration 0001 + 3 from migration 0009 / CP13 — `ble_local_name`, "
-        f"`ble_characteristic`, `product_family_codename` — Wave G structural "
-        f"fidelity, all DROPPED-class for Lynceus + CP16 cluster from "
-        f"migrations 0011/0013/0014: 3 MAP — `ble_manufacturer_id`, "
-        f"`drone_id_prefix`, `wifi_aware_service_name` — and "
-        f"{len(DROPPED_REASONS)} DROPPED). "
+        f"Rows = `device_category` enum ({len(DEVICE_CATEGORIES)} values). "
+        f"Cols = `identifier_type` enum ({len(IDENTIFIER_TYPES)} values). "
+        f"Both match the `identifiers` CHECK constraints in `db/schema.sql`. "
         f"Cells show `n` only; per-source-type breakdown + confidence "
         f"distribution in the cell-detail table below."
     )

@@ -286,7 +286,7 @@ def test_header_is_the_second_line_with_the_documented_columns(csv_data):
 def test_physical_line_count_is_not_the_row_count(csv_rows):
     """Trap 2: quoted source_excerpt fields contain embedded newlines.
 
-    A CI step that counts rows with `wc -l` gets ~50.2k for 45,809 rows. This
+    A CI step that counts rows with `wc -l` gets ~50.2k for 45,806 rows. This
     test exists so that mistake fails loudly instead of quietly re-pinning a
     wrong number.
     """
@@ -307,8 +307,8 @@ def test_argus_record_id_is_a_pattern_key_not_a_row_id(csv_rows):
     is what shipped a false number into the README, the CHANGELOG, the user
     guide and the doc validator. The three numbers are DIFFERENT:
 
-        45,779  distinct ids
-            30  SURPLUS rows (45,809 - 45,779), rows beyond one-per-id
+        45,776  distinct ids
+            30  SURPLUS rows (45,806 - 45,776), rows beyond one-per-id
             15  ids that appear on more than one row
             45  rows carrying one of those 15 ids
 
@@ -484,7 +484,7 @@ def test_standard_and_high_confidence_feeds_share_a_record_shape():
 
 
 def test_high_confidence_is_a_subset_of_the_standard_feed():
-    """504 high-confidence records should all appear in the 1,014-record feed.
+    """Every high-confidence record should also appear in the standard feed.
 
     Both are emitted from the same run with the same scope filter and differing
     confidence floors (>=70 vs >=30), so the strict feed must be contained in

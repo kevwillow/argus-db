@@ -570,3 +570,29 @@ def test_patch_coverage_report_halts_when_file_missing(tmp_path: Path) -> None:
         patch_coverage_report(
             tmp_path / "nonexistent.md", build_coverage_section(_sample_payload())
         )
+
+
+# ─── operator-stack self-exclusion (review, 2026-12-12) ─────────────────────
+
+
+@pytest.mark.parametrize(
+    "name", ["0x05c6:0xf601", "0x2C7C:0x0125", "Orbic RC400L hotspot"]
+)
+def test_rayhunter_modem_signature_halts_the_export(name: str) -> None:
+    with pytest.raises(Halt, match="operator-stack self-exclusion"):
+        _build_payload(
+            [_row(id=1, signature_name=name)],
+            schema_version=35,
+            exported_at="2026-12-12T00:00:00Z",
+            argus_run_id_val="00000000-0000-5000-8000-000000000000",
+        )
+
+
+def test_withdrawn_rayhunter_modem_is_dropped_not_halted() -> None:
+    payload = _build_payload(
+        [_row(id=1, signature_name="0x05c6:0xf601", device_category="unknown")],
+        schema_version=35,
+        exported_at="2026-12-12T00:00:00Z",
+        argus_run_id_val="00000000-0000-5000-8000-000000000000",
+    )
+    assert payload["entries"] == []

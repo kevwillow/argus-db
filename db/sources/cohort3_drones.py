@@ -81,8 +81,10 @@ APK_AUTEL = ("raw/vendor_apps/autel/com.autel.explorer/V1.0.1.45/"
 # Frozen FCC grantee dataset (sid 7, CP19) — external SSD, gitignored, PII column.
 FCC_FROZEN_SHA = "5cd60fbe8654f6c146123e3c30cf4642fe17de98360d9d241b79b4460ee80cbd"
 FCC_FROZEN_FREEZE = "2021-03-22"
-FCC_CSV = Path("/media/kev/Extreme SSD/argus/raw/fcc_id/20260504T141318Z/"
-               "opendata_fcc_3b3k-34jp_FULL.csv")
+# The 3.5 GB FCC dump lives off-repo; point ARGUS_FCC_FULL_CSV at it.
+FCC_CSV = Path(os.environ.get(
+    "ARGUS_FCC_FULL_CSV",
+    "raw/fcc_id/20260504T141318Z/opendata_fcc_3b3k-34jp_FULL.csv"))
 
 _file_cache: dict[str, list[str]] = {}
 

@@ -399,7 +399,7 @@ def test_ssid_pattern_to_substring_branch_internal_metachar_renders_fully_mac752
     # silently shipped as the bare prefix.  The mechanism is unchanged; the
     # synthetic inputs below exercise it in isolation.
     assert _ssid_pattern_to_substring("(?i)^(verkada|axon[_-]?body).*") == [
-        "verkada", "axonbody",
+        "verkada", "axonbody", "axon_body", "axon-body",
     ]
 
 
@@ -427,14 +427,22 @@ def test_ssid_pattern_to_substring_mandatory_post_group_alternation_mac752() -> 
     # bare-prefix magnets (`arlo` matched Charlotte / Carlo / Marlon /
     # Harlow; `wyze` and `eufy` were lower-FP but unanchored).  Post-Fix
     # they emit the rendered-stem cartesian product.
+    # Each optional `[_-]?` is emitted in all three forms (review,
+    # 2026-12-12): `arlocam` alone never matched a real SSID like Arlo_Cam_1234.
     assert _ssid_pattern_to_substring("(?i)^arlo[_-]?(cam|pro|ultra|setup).*") == [
         "arlocam", "arlopro", "arloultra", "arlosetup",
+        "arlo_cam", "arlo_pro", "arlo_ultra", "arlo_setup",
+        "arlo-cam", "arlo-pro", "arlo-ultra", "arlo-setup",
     ]
     assert _ssid_pattern_to_substring("(?i)^wyze[_-]?(cam|doorbell|setup).*") == [
         "wyzecam", "wyzedoorbell", "wyzesetup",
+        "wyze_cam", "wyze_doorbell", "wyze_setup",
+        "wyze-cam", "wyze-doorbell", "wyze-setup",
     ]
     assert _ssid_pattern_to_substring("(?i)^eufy[_-]?(cam|doorbell|security).*") == [
         "eufycam", "eufydoorbell", "eufysecurity",
+        "eufy_cam", "eufy_doorbell", "eufy_security",
+        "eufy-cam", "eufy-doorbell", "eufy-security",
     ]
 
 
@@ -443,7 +451,9 @@ def test_ssid_pattern_to_substring_leading_and_post_group_alternation_mac752() -
     # alternation multiply: 2 leading branches × 2 mandatory branches = 4
     # emitted stems.  Pure regression check on the cartesian product.
     assert _ssid_pattern_to_substring("(?i)^(arlo|wyze)[_-]?(cam|doorbell).*") == [
-        "arlocam", "arlodoorbell", "wyzecam", "wyzedoorbell",
+        "arlocam", "arlodoorbell", "arlo_cam", "arlo_doorbell",
+        "arlo-cam", "arlo-doorbell", "wyzecam", "wyzedoorbell",
+        "wyze_cam", "wyze_doorbell", "wyze-cam", "wyze-doorbell",
     ]
 
 
@@ -1839,3 +1849,40 @@ def test_geo_drop_of_a_split_ssid_row_counts_once() -> None:
     )
     assert payload["_meta"]["dropped_in_export"]["geographic_scope_mismatch"] == 1
     assert assignments == {90: "geographic_scope_mismatch"}
+
+
+def test_trailing_optional_separator_adds_no_redundant_stems() -> None:
+    """`flock[_-]?` must stay one stem: `flock_` and `flock-` contain `flock`,
+    so under substring matching they could never match anything new."""
+    assert _ssid_pattern_to_substring("(?i)^flocksafety[_-]?.*") == ["flocksafety"]
+
+
+def test_ble_local_name_with_a_trailing_separator_is_a_prefix_template() -> None:
+    """`Flock-` shipped to an exact-name matcher; it is a prefix (review,
+    2026-12-12)."""
+    from db.validation.export_lynceus import _ble_local_name_is_template
+    assert _ble_local_name_is_template("Flock-")
+    assert _ble_local_name_is_template("fi-walk-")
+    assert not _ble_local_name_is_template("Penguin-1234")
+
+
+def test_pi_self_exclude_covers_mac_types_case_insensitively() -> None:
+    from db.validation.export_lynceus import matches_pi_self_exclude
+    assert matches_pi_self_exclude("D8:3A:DD:01:02:03", "mac")
+    assert matches_pi_self_exclude("2c:cf:67", "oui")
+    assert matches_pi_self_exclude("88:a2:9e:00:00:01", "bssid")
+    assert not matches_pi_self_exclude("aa:bb:cc", "oui")
+
+
+@pytest.mark.parametrize(
+    "pattern, expected",
+    [
+        ("(?i)^foo(bar)baz.*", ["foobarbaz"]),
+        ("(?i)^prefix(?:a|b)suffix.*", ["prefixasuffix", "prefixbsuffix"]),
+        ("(?i)^foo(?=x)bar.*", ["foo"]),
+    ],
+)
+def test_mandatory_groups_are_rendered_not_skipped(pattern, expected) -> None:
+    """A group's text is part of every match (review, 2026-12-12): skipping it
+    emitted `foobaz` for `foo(bar)baz`, a stem the pattern never matches."""
+    assert _ssid_pattern_to_substring(pattern) == expected

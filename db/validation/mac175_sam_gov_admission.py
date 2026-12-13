@@ -101,10 +101,8 @@ from pathlib import Path
 from typing import Any
 
 DB = Path(__file__).resolve().parents[2] / "db" / "argus.db"
-STAGED = Path("/home/kev/argus-internal/extraction_outputs/sam_gov_admission")
-OPERATOR_QUEUE = Path(
-    "/home/kev/argus-internal/extraction_outputs/_operator_review_queue"
-)
+STAGED = Path.home() / "argus-internal" / "extraction_outputs" / "sam_gov_admission"
+OPERATOR_QUEUE = Path.home() / "argus-internal" / "extraction_outputs" / "_operator_review_queue"
 
 DISPATCH = "MAC-175"
 SESSION = "sam_gov_admission_cycle5_day0"

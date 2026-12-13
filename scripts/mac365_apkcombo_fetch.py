@@ -16,7 +16,7 @@ from playwright.sync_api import sync_playwright
 
 UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/148.0.0.0 Safari/537.36")
-ROOT = Path("/home/kev/argus")
+ROOT = Path(__file__).resolve().parents[1]
 
 
 def fetch(vendor: str, slug: str, pkg: str, frag: str | None) -> int:

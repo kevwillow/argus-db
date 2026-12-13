@@ -874,3 +874,26 @@ def test_alias_tokens_keep_genuine_substring_matches(conn: sqlite3.Connection) -
     assert "WatchGuard Video" in toks
     assert "WatchGuard Video (legacy)" in toks
     assert "Enforcement Video" in toks
+
+
+# ─── enum completeness (review, 2026-12-12) ─────────────────────────────────
+
+
+def test_matrix_enums_match_the_schema_check_constraints() -> None:
+    """The report summed to 23,632 of 45,809 rows because the enums were stale."""
+    import re
+    from pathlib import Path
+
+    schema = (Path(__file__).resolve().parents[1] / "db" / "schema.sql").read_text()
+    table = schema[schema.index('CREATE TABLE "identifiers"'):]
+    for col, declared in (("device_category", DEVICE_CATEGORIES),
+                          ("identifier_type", IDENTIFIER_TYPES)):
+        m = re.search(rf"CHECK \({col} IN \((.*?)\)\)", table, re.S)
+        assert set(re.findall(r"'([^']+)'", m.group(1))) == set(declared), col
+
+
+def test_compute_cells_halts_on_a_value_outside_the_enums() -> None:
+    from db.validation.coverage_matrix import _compute_cells
+
+    with pytest.raises(ValueError, match="enums are missing"):
+        _compute_cells([_row(device_category="not_a_category")])

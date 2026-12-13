@@ -79,6 +79,19 @@ COVERAGE_REPORT_PATH = EXPORTS_DIR / "coverage_report.md"
 # academic rows would land at 70-75 and still pass.
 CONFIDENCE_THRESHOLD = 70
 
+# Operator-stack self-exclusion (README): the modems Rayhunter runs on are the
+# user's own detector hardware and must never ship as a detection target. Any
+# survivor whose signature_name carries one of these markers halts the export
+# (review, 2026-12-12). Lowercase; matched as substrings of the lowercased name.
+RAYHUNTER_MODEM_MARKERS: tuple[str, ...] = (
+    "rayhunter-supported",
+    # USB vendor:product ids from the Rayhunter source
+    "0x05c6:0xf601", "0x05c6:0xf626", "0x05c6:0xf622", "0x05c6:0x90b6",
+    "0x2c7c:0x0125",
+    # Supported device models
+    "rc400l", "uz801", "ct2mhs01", "tmohs1", "m7350", "m7310",
+)
+
 # Deterministic UUID5 namespace anchor — locks ``argus_run_id`` to the data
 # fingerprint. Distinct from the Lynceus exporter's namespace so the same
 # DB state never produces colliding run-ids across the two exporters.
@@ -272,6 +285,16 @@ def _build_payload(
                     row.signature_name, row.source_id, row.cellular_generation
                 ),
             )
+        )
+
+    operator_stack = [
+        e.signature_name for e in entries
+        if any(m in e.signature_name.lower() for m in RAYHUNTER_MODEM_MARKERS)
+    ]
+    if operator_stack:
+        raise Halt(
+            "operator-stack self-exclusion: Rayhunter-supported modem "
+            f"signature(s) would ship as detection targets: {operator_stack}"
         )
 
     # Defense-in-depth: the migration 0010 UNIQUE 3-tuple guarantees the
