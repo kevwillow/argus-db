@@ -484,7 +484,7 @@ def test_standard_and_high_confidence_feeds_share_a_record_shape():
 
 
 def test_high_confidence_is_a_subset_of_the_standard_feed():
-    """504 high-confidence records should all appear in the 1,014-record feed.
+    """Every high-confidence record should also appear in the standard feed.
 
     Both are emitted from the same run with the same scope filter and differing
     confidence floors (>=70 vs >=30), so the strict feed must be contained in
