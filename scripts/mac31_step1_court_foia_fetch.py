@@ -236,6 +236,16 @@ def safe_filename(s: str, suffix: str = "") -> str:
     return s + suffix
 
 
+def same_site(loc: str, root: str) -> bool:
+    """A sitemap <loc> is followed only if it is https on the sitemap's own host.
+
+    The sitemap is remote input: without this, a <loc> could name file://,
+    plain http, or any other host (including internal addresses).
+    """
+    u, r = urllib.parse.urlsplit(loc), urllib.parse.urlsplit(root)
+    return u.scheme == "https" and u.hostname is not None and u.hostname == r.hostname
+
+
 def host_of(url: str) -> str:
     return urllib.parse.urlparse(url).netloc.lower()
 
@@ -775,7 +785,7 @@ def fetch_d5_propublica(batch_root: Path, budget: PacerBudget,
             ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
             for sm in tree.findall("sm:sitemap", ns):
                 loc = sm.findtext("sm:loc", default="", namespaces=ns).strip()
-                if loc:
+                if loc and same_site(loc, PROPUBLICA_SITEMAP_ROOT):
                     sitemap_urls.append(loc)
         except Exception as e:
             discovery.append({"surface": "sitemap_root_parse_err",
@@ -807,7 +817,7 @@ def fetch_d5_propublica(batch_root: Path, budget: PacerBudget,
             ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
             for u in tree.findall("sm:url", ns):
                 loc = u.findtext("sm:loc", default="", namespaces=ns).strip()
-                if loc and "/article/" in loc:
+                if loc and "/article/" in loc and same_site(loc, PROPUBLICA_SITEMAP_ROOT):
                     article_urls.append(loc)
         except Exception:
             continue

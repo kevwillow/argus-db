@@ -95,7 +95,8 @@ CAPACITY = ("STARVED",)
 def api(path):
     base = os.environ["PAPERCLIP_API_URL"].rstrip("/")
     req = urllib.request.Request(base + path, method="GET")
-    req.add_header("Authorization", "Bearer " + os.environ["PAPERCLIP_API_KEY"])
+    # Unredirected: urllib copies ordinary headers onto a redirect to any host.
+    req.add_unredirected_header("Authorization", "Bearer " + os.environ["PAPERCLIP_API_KEY"])
     run_id = os.environ.get("PAPERCLIP_RUN_ID")
     if run_id:
         req.add_header("X-Paperclip-Run-Id", run_id)

@@ -1886,3 +1886,49 @@ def test_mandatory_groups_are_rendered_not_skipped(pattern, expected) -> None:
     """A group's text is part of every match (review, 2026-12-12): skipping it
     emitted `foobaz` for `foo(bar)baz`, a stem the pattern never matches."""
     assert _ssid_pattern_to_substring(pattern) == expected
+
+
+# The CP39 carve-out lifts named Flock-hunt projects over the source-type
+# floor. It must key on the URL's host and repository, not on a substring
+# that any URL can carry (second outside audit, 2026-12-13).
+CP39_ADMITTED_URLS = [
+    "https://github.com/NSM-Barii/flock-back",
+    "https://github.com/MaxwellDPS/Flock-You-Android/blob/b3a2030/app/x.kt#L11",
+    "https://raw.githubusercontent.com/MaxwellDPS/Flock-You-Android/main/app/x.kt",
+    "https://github.com/colonelpanichacks/flock-you/blob/main/datasets/raven_configurations.json",
+    "https://github.com/GainSec/flock-safety-falcon-sparrow-alpr-edl-firehose/blob/main/README.md",
+    "https://github.com/GainSec/anti-crime-ecosystem-research#nvs_partition_contents_raven",
+    "https://github.com/DeflockJoplin/flock-you/blob/22b95fd/api/data/x.pkl",
+    "https://github.com/EthanThePhoenix38/flock-you-camera-detector/blob/7428465/src/main.cpp",
+    "https://github.com/FoggedLens/deflock-app/blob/5b55171/lib/models/node_profile.dart#L30",
+    "https://deflock.me/map",
+    "https://cdn.deflock.me/regions/us.json",
+]
+CP39_REFUSED_URLS = [
+    "https://example.com/blog/flock-back-story",
+    "https://github.com/someone/flock-back",
+    "https://evil.example/?ref=deflock.me",
+    "https://deflock.me.evil.example/x",
+    "https://evil.example/MaxwellDPS/Flock-You-Android",
+    "https://github.com/NSM-Barii2/anything",
+    "https://github.com/someone/repo/blob/main/NSM-Barii/x",
+    "file:///github.com/NSM-Barii/flock-back",
+    None,
+    "",
+]
+
+
+@pytest.mark.parametrize("module", ["export_lynceus", "coverage_matrix"])
+@pytest.mark.parametrize("url", CP39_ADMITTED_URLS)
+def test_cp39_carveout_admits_the_named_projects(module, url):
+    import importlib
+    m = importlib.import_module(f"db.validation.{module}")
+    assert m._cp39_flock_hunt_carveout(url) is True
+
+
+@pytest.mark.parametrize("module", ["export_lynceus", "coverage_matrix"])
+@pytest.mark.parametrize("url", CP39_REFUSED_URLS)
+def test_cp39_carveout_refuses_lookalike_urls(module, url):
+    import importlib
+    m = importlib.import_module(f"db.validation.{module}")
+    assert m._cp39_flock_hunt_carveout(url) is False

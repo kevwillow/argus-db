@@ -71,6 +71,7 @@ import io
 import json
 import re
 import sqlite3
+import urllib.parse
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -441,15 +442,37 @@ CP39_FLOCK_HUNT_CARVEOUT_URL_PATTERNS: tuple[str, ...] = (
     "EthanThePhoenix38/flock-you",
     "FoggedLens/deflock-app",
     "NSM-Barii",
-    "flock-back",
 )
 
 
+_CP39_GITHUB_HOSTS = ("github.com", "raw.githubusercontent.com")
+
+
 def _cp39_flock_hunt_carveout(source_url: str | None) -> bool:
-    """Return True iff the row qualifies for the CP39 §7.5 carve-out."""
+    """Return True iff the row qualifies for the CP39 §7.5 carve-out.
+
+    Matches the parsed URL, never a substring of it: an entry with a dot is a
+    host (subdomains included); any other entry is a GitHub owner, optionally
+    with a repository-name prefix, matched on github.com or
+    raw.githubusercontent.com.
+    """
     if not source_url:
         return False
-    return any(p in source_url for p in CP39_FLOCK_HUNT_CARVEOUT_URL_PATTERNS)
+    u = urllib.parse.urlsplit(source_url)
+    if u.scheme != "https" or not u.hostname:
+        return False
+    host = u.hostname.lower()
+    owner, _, rest = u.path.strip("/").partition("/")
+    repo = rest.partition("/")[0]
+    for p in CP39_FLOCK_HUNT_CARVEOUT_URL_PATTERNS:
+        if "." in p and "/" not in p:
+            if host == p or host.endswith("." + p):
+                return True
+        elif host in _CP39_GITHUB_HOSTS:
+            p_owner, _, p_repo = p.partition("/")
+            if owner.lower() == p_owner.lower() and repo.lower().startswith(p_repo.lower()):
+                return True
+    return False
 
 
 # §4.4 generic/reserved BLE-UUID export suppression (MAC-359, CEO Ruling 3;
