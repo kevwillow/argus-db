@@ -65,6 +65,7 @@ FIELDS = [
 ]
 FACETS = ["identifier_type", "device_category", "source_type", "geographic_scope"]
 PAGE_SIZE = 50
+API_LIMIT = 500        # rows per /api response; the Link header points to the rest
 
 
 # --------------------------------------------------------------------------
@@ -668,7 +669,17 @@ class Handler(BaseHTTPRequestHandler):
             qs = parse_qs(u.query)
             q = {k: v[0] for k, v in qs.items()}
             res = search(self.rows, self._coerce(q))
-            return self._send(json.dumps(res[:500], indent=1).encode(), "application/json")
+            try:
+                offset = max(0, int(q.get("offset") or 0))
+            except ValueError:
+                offset = 0
+            chunk = res[offset:offset + API_LIMIT]
+            headers = [("X-Total-Count", str(len(res)))]
+            if offset + len(chunk) < len(res):
+                nxt = urlencode({**q, "offset": offset + len(chunk)})
+                headers.append(("Link", f'</api?{nxt}>; rel="next"'))
+            return self._send(json.dumps(chunk, indent=1).encode(), "application/json",
+                              headers=headers)
         if u.path not in ("/", "/index.html"):
             return self._send(b"not found", "text/plain", 404)
         qs = parse_qs(u.query)
@@ -693,10 +704,14 @@ class Handler(BaseHTTPRequestHandler):
             out["cmin"] = None
         return out
 
-    def _send(self, body: bytes, ctype: str, code: int = 200):
+    def _send(self, body: bytes, ctype: str, code: int = 200, headers=()):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
+        for name, value in headers:
+            self.send_header(name, value)
+        # Search terms ride in the URL; keep the page out of the browser cache.
+        self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         # frame-ancestors is NOT implied by default-src. Without it any website
