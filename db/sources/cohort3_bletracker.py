@@ -41,10 +41,13 @@ import hashlib
 import json
 import re
 import sqlite3
+import io
 import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
+
+from db.sources._zip_cap import read_capped
 
 REPO = Path(__file__).resolve().parents[2]
 DB = REPO / "db" / "argus.db"
@@ -143,13 +146,13 @@ def _iter_dex_blobs(apk_path: Path):
         names = sorted(z.namelist())
         for n in names:
             if n.endswith(".dex"):
-                yield n, z.read(n)
+                yield n, read_capped(z, n)
         for n in names:
             if n.endswith(".apk"):
-                with zipfile.ZipFile(__import__("io").BytesIO(z.read(n))) as inner:
+                with zipfile.ZipFile(io.BytesIO(read_capped(z, n))) as inner:
                     for m in sorted(inner.namelist()):
                         if m.endswith(".dex"):
-                            yield f"{n}!{m}", inner.read(m)
+                            yield f"{n}!{m}", read_capped(inner, m)
 
 
 def apk_scan(apk_path: Path) -> dict:

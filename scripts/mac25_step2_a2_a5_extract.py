@@ -528,9 +528,10 @@ def _http_get_paced(url: str, pat: str) -> dict:
     headers = {
         "User-Agent": "ArgusExtractionWorker/0.1 (Phase4 Wave-A Step-2 A5 issue-thread fetch)",
         "Accept": "application/vnd.github+json",
-        "Authorization": f"token {pat}",
     }
     req = urllib.request.Request(url, headers=headers)
+    # Unredirected: urllib copies ordinary headers onto a redirect to any host.
+    req.add_unredirected_header("Authorization", f"token {pat}")
     ctx = ssl.create_default_context()
     t0 = time.time()
     rl_rem = None

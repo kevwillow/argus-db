@@ -83,7 +83,10 @@ def pin_repos(ts: str) -> None:
                             f"https://github.com/{repo}", str(dst)], check=True)
             got = subprocess.run(["git", "-C", str(dst), "rev-parse", "HEAD"],
                                  capture_output=True, text=True, check=True).stdout.strip()
-            status = "OK" if got == pinned else f"MISMATCH got={got}"
+            if got != pinned:
+                raise SystemExit(f"[repo] sid{sid} {repo}: HEAD {got} is not the pinned "
+                                 f"commit {pinned}; refusing to archive it")
+            status = "OK"
             tarpath = out / f"{dst.name}.tar.gz"
             with tarfile.open(tarpath, "w:gz") as tf:
                 tf.add(dst, arcname=dst.name)

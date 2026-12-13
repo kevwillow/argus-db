@@ -59,6 +59,18 @@ feed **132 -> 124**.
 - The behavioral feed's `argus_run_id` now changes when only a `threshold_json` value changes.
 - `argus_gui.py --host ::1` and `--host localhost` no longer print the exposure warning, which is
   meant for non-loopback binds.
+- The CP39 carve-out for named Flock-hunt projects matches the URL's host or GitHub owner and
+  repository instead of a substring, so an unrelated URL containing `flock-back` or `deflock.me`
+  no longer qualifies. No shipped row changes.
+
+### Security (maintainer scripts)
+
+- The fccid.io downloader keeps attachment files under `raw/fccid_io/` whatever name the page gives.
+- The ProPublica and Krebs sitemap crawlers follow only https URLs on the sitemap's own host.
+- WiGLE, GitHub and Paperclip tokens are no longer resent when a request is redirected.
+- The APK readers refuse archive entries over 512 MiB and archives over 2 GiB.
+- The drone harvest refuses to archive a repository whose HEAD is not the pinned commit.
+- The Legistar search escapes single quotes in vendor names.
 - GUI, CLI and export-pipeline fixes from the same reviews landed in #4.
 
 ## v2.0.0 - 2026-09-30

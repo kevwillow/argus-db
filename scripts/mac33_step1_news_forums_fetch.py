@@ -213,6 +213,16 @@ def safe_filename(s: str, suffix: str = "") -> str:
     return s + suffix
 
 
+def same_site(loc: str, root: str) -> bool:
+    """A sitemap <loc> is followed only if it is https on the sitemap's own host.
+
+    The sitemap is remote input: without this, a <loc> could name file://,
+    plain http, or any other host (including internal addresses).
+    """
+    u, r = urllib.parse.urlsplit(loc), urllib.parse.urlsplit(root)
+    return u.scheme == "https" and u.hostname is not None and u.hostname == r.hostname
+
+
 def host_of(url: str) -> str:
     return urllib.parse.urlparse(url).netloc.lower()
 
@@ -334,12 +344,12 @@ def fetch_e1_krebs(batch_root: Path, budget: PacerBudget,
             ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
             for sm in tree.findall("sm:sitemap", ns):
                 loc = sm.findtext("sm:loc", default="", namespaces=ns).strip()
-                if loc:
+                if loc and same_site(loc, KREBS_SITEMAP_ROOT):
                     sub_sitemap_urls.append(loc)
             # If single-file sitemap, treat root as URL set
             for u in tree.findall("sm:url", ns):
                 loc = u.findtext("sm:loc", default="", namespaces=ns).strip()
-                if loc and KREBS_ARTICLE_RE.match(loc):
+                if loc and KREBS_ARTICLE_RE.match(loc) and same_site(loc, KREBS_SITEMAP_ROOT):
                     kw = slug_has_vendor(loc)
                     if kw and (loc, kw) not in article_urls:
                         article_urls.append((loc, kw))
@@ -379,7 +389,7 @@ def fetch_e1_krebs(batch_root: Path, budget: PacerBudget,
             ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
             for u in tree.findall("sm:url", ns):
                 loc = u.findtext("sm:loc", default="", namespaces=ns).strip()
-                if loc and KREBS_ARTICLE_RE.match(loc):
+                if loc and KREBS_ARTICLE_RE.match(loc) and same_site(loc, KREBS_SITEMAP_ROOT):
                     kw = slug_has_vendor(loc)
                     if kw and (loc, kw) not in article_urls:
                         article_urls.append((loc, kw))

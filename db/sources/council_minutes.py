@@ -288,7 +288,8 @@ def _vendor_slug(label: str) -> str:
 
 def _build_legistar_url(client: str, label: str) -> str:
     """Build Matters substring-search URL for one (client, label) pair."""
-    odata_filter = f"substringof('{label}',MatterTitle)"
+    quoted = label.replace("'", "''")    # OData string literals double a quote
+    odata_filter = f"substringof('{quoted}',MatterTitle)"
     qs = urllib.parse.urlencode({
         "$top": ODATA_TOP_CAP,
         "$filter": odata_filter,
