@@ -59,6 +59,9 @@ feed **132 -> 124**.
 - The behavioral feed's `argus_run_id` now changes when only a `threshold_json` value changes.
 - `argus_gui.py --host ::1` and `--host localhost` no longer print the exposure warning, which is
   meant for non-loopback binds.
+- `argus_gui.py` sends `Cache-Control: no-store` on every response. `/api` reports the full match
+  count in `X-Total-Count` and links the next 500 rows with a `Link` header instead of stopping
+  silently at 500.
 - The CP39 carve-out for named Flock-hunt projects matches the URL's host or GitHub owner and
   repository instead of a substring, so an unrelated URL containing `flock-back` or `deflock.me`
   no longer qualifies. No shipped row changes.

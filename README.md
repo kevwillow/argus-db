@@ -97,7 +97,14 @@ equipment; a shared or hosted instance would accumulate a log of who searched wh
 identifiers from which address, which is a record of people checking whether they are being
 surveilled. The server logs no requests, makes no outbound connection, loads no remote asset and
 ships no JavaScript, so it works fully offline. `--host` exists for the case where you genuinely
-want otherwise, and prints a warning explaining what you are taking on.
+want otherwise, and prints a warning explaining what you are taking on. Searches are plain links
+(that is what keeps it JavaScript-free), so they land in your browser history like any visited page;
+pages are sent `Cache-Control: no-store`, so they are not kept in the browser cache. Use a private
+window if the history matters to you.
+
+`/api` takes the same query parameters and returns up to 500 rows as a JSON array. The
+`X-Total-Count` header gives the full match count, and when more rows remain a `Link: <...>;
+rel="next"` header gives the URL of the next page (`offset=`).
 
 A note on what you will see: 77% of rows carry `device_category=unknown`, so category is a weak
 way to navigate. Identifier type and manufacturer partition the corpus far better, and the facet
