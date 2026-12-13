@@ -20397,7 +20397,7 @@ Every surviving entry's `description` field was checked against the §7.5 ≤80-
 
 ## CP5 board-class surfaces (open + tracked from MAC-45)
 
-These items were flagged by the MAC-45 coverage matrix as CP5 board-class but are NOT halts at HB36 per dispatch. They surface here as the Step-6 input into the Step-7 CP5 brief (MAC-47):
+These items were flagged by the MAC-45 coverage matrix as CP5 board-class but are NOT halts at HB36 per dispatch. They surface here as the Step-6 input into the Step-7 CP5 brief (MAC-47). This list is a record from HB36 (May 2026) and its counts are from then; the coverage matrix in this report has the current ones:
 
 1. **Empty-row gap.** 10 of 12 `device_category` enum values have zero active rows (`imsi_catcher, body_cam, police_radio, drone, gunshot_detect, hacking_tool, covert_cam, gps_tracker, face_recog, drone_detect`). §8.4 strict-OUI-level posture binds: every Phase-3-inferred OUI sits in `unknown` until model-level evidence lands.
 2. **Empty-col gap.** 6 of 9 `identifier_type` enum values have zero active rows (`bssid, ssid_exact, ssid_pattern, ble_uuid, ble_service, device_fingerprint`). The Tier 1/2/3/4 mining pipeline has not yet promoted into these surfaces.

@@ -2400,7 +2400,9 @@ def _build_coverage_report_md(
     md_parts.append(
         "These items were flagged by the MAC-45 coverage matrix as CP5 board-class "
         "but are NOT halts at HB36 per dispatch. They surface here as the Step-6 "
-        "input into the Step-7 CP5 brief (MAC-47):"
+        "input into the Step-7 CP5 brief (MAC-47). This list is a record from "
+        "HB36 (May 2026) and its counts are from then; the coverage matrix in "
+        "this report has the current ones:"
     )
     md_parts.append("")
     md_parts.append(
