@@ -76,6 +76,14 @@ feed **132 -> 124**.
 - The Legistar search escapes single quotes in vendor names.
 - GUI, CLI and export-pipeline fixes from the same reviews landed in #4.
 
+### Repository and tooling
+
+- `SECURITY.md` says how to report a vulnerability or a row that identifies a person.
+- Every GitHub Action in CI is pinned to a commit SHA, and CI installs its Python tools from
+  hash-pinned files in `.github/requirements/`.
+- Dependabot opens weekly update PRs for both, and a CodeQL workflow scans the Python code and
+  the workflows.
+
 ## v2.0.0 - 2026-09-30
 
 Bundles everything landed since v1.8.1: a local search GUI **and** a data landing. The GUI

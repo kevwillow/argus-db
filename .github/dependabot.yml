@@ -1,0 +1,18 @@
+# Weekly update PRs for the pinned GitHub Actions SHAs and the hash-pinned
+# CI requirement files under .github/requirements/.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: pip
+    directory: /.github/requirements
+    schedule:
+      interval: weekly
+    groups:
+      ci-python:
+        patterns: ["*"]
