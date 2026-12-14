@@ -30,7 +30,7 @@ jobs:
 
     steps:
       - name: Check out the public tree
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # Full history: 12 test modules shell out to git (commit-cite,
           # section-anchor and fingerprint gates). On a shallow clone they go
@@ -89,12 +89,12 @@ jobs:
           echo "OK: the markers, addopts and hooks this job asserts against."
 
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python-version }}
 
       - name: Install test dependencies
-        run: python3 -m pip install --disable-pip-version-check pytest
+        run: python3 -m pip install --disable-pip-version-check --require-hashes -r .github/requirements/test.txt
 
       - name: Confirm the undistributed resources really are absent
         # Guard the guard. Every skip in this job is only meaningful if the
