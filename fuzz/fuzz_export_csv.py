@@ -2,9 +2,9 @@
 the GUI's (argus_gui --csv). Both take a path the user chooses.
 
 Allowed failures are the ones the readers mean to raise on a bad file:
-UnicodeDecodeError (not UTF-8), csv.Error (malformed CSV) and SystemExit
-(the GUI's refusal when the header has no identifier column). Anything else
-is a bug.
+UnicodeDecodeError (not UTF-8) and csv.Error (malformed CSV) from either, and
+SystemExit only from the GUI, which refuses a header with no identifier
+column. Anything else is a bug.
 """
 
 import csv
@@ -20,7 +20,7 @@ import argus_cli as c
 import argus_gui as g
 
 PATH = Path(tempfile.mkdtemp(prefix="argus-fuzz-")) / "argus_export.csv"
-EXPECTED = (UnicodeDecodeError, csv.Error, SystemExit)
+BAD_FILE = (UnicodeDecodeError, csv.Error)
 
 
 def TestOneInput(data: bytes) -> None:
@@ -29,11 +29,11 @@ def TestOneInput(data: bytes) -> None:
         c._csv_meta(PATH)
         records = [c._csv_record(r) for r in c._csv_rows(PATH)]
         sorted(records, key=c._row_sort_key)
-    except EXPECTED:
+    except BAD_FILE:
         pass
     try:
         g.load_csv(PATH)
-    except EXPECTED:
+    except (*BAD_FILE, SystemExit):
         pass
 
 
