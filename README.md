@@ -238,6 +238,15 @@ so the public tier is green on a clone that contains only what this repository s
 machine that is supposed to hold both resources cannot pass the suite by silently skipping the
 part of it that touches them. Run both from the repository root.
 
+New functionality and every bug fix come with tests in this suite, and a bug fix's test must
+fail before the fix. Pull requests are checked by the same suite in CI.
+
+The parsers that read outside input (the GUI's query string and notes renderer, the export-CSV
+readers, the CLI's MAC parser) also have [atheris](https://github.com/google/atheris) fuzz
+targets in [`fuzz/`](fuzz/). ClusterFuzzLite runs them for a few minutes on each pull request
+that touches that code. To run one by hand: `pip install atheris`, then
+`python3 fuzz/fuzz_notes.py -max_total_time=60`.
+
 ## How to contribute
 
 External contribution is welcome:
