@@ -237,13 +237,14 @@ def _derive_argus_run_id(rows: list[BehavioralSignatureRow]) -> str:
     """Deterministic UUID5 from the canonical-row fingerprint.
 
     Same DB state ⇒ same UUID. The fingerprint binds id + signature_name +
-    cellular_generation + source_id + confidence + device_category — the
-    six fields whose mutation changes the export output.
+    cellular_generation + source_id + confidence + device_category +
+    threshold_json, the seven fields whose mutation changes the export output.
     """
 
     fingerprint_parts = [
         f"{r.id}|{r.signature_name}|{r.cellular_generation or ''}|"
-        f"{r.source_id}|{r.confidence}|{r.device_category}"
+        f"{r.source_id}|{r.confidence}|{r.device_category}|"
+        f"{r.threshold_json or ''}"
         for r in rows
     ]
     fingerprint = "\n".join(fingerprint_parts).encode("utf-8")

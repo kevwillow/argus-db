@@ -378,7 +378,7 @@ def test_guard_fires_on_short_only_alias_blob():
 def test_guard_passes_on_real_registry_state():
     if not DB.exists():
         pytest.skip("db/argus.db not present")
-    con = sqlite3.connect(DB)
+    con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
     rows = con.execute(
         "SELECT canonical_name, aliases FROM manufacturers "
         "WHERE query_default='visible'").fetchall()
@@ -392,7 +392,7 @@ def test_deferred_vendors_would_lose_their_footprint():
     """The reason the deferred seven are deferred, asserted not narrated."""
     if not DB.exists():
         pytest.skip("db/argus.db not present")
-    con = sqlite3.connect(DB)
+    con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
 
     def aliases(name):
         r = con.execute(
@@ -414,7 +414,7 @@ def test_deferred_vendors_would_lose_their_footprint():
 def test_applied_vendors_all_have_a_qualified_alias():
     if not DB.exists():
         pytest.skip("db/argus.db not present")
-    con = sqlite3.connect(DB)
+    con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
     for c in ALIAS_ONLY_CANONICALS:
         r = con.execute(
             "SELECT aliases FROM manufacturers WHERE canonical_name=?",
@@ -632,7 +632,7 @@ def test_promotion_would_not_lose_a_single_adjudicated_true_positive():
     assert sum(v == "TP" for v in verdicts.values()) == 29
     assert sum(v == "FP" for v in verdicts.values()) == 73
 
-    con = sqlite3.connect(DB)
+    con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     rows = con.execute(
         "SELECT id, vendor_canonical_name, product_family, source_excerpt "
@@ -716,7 +716,7 @@ def test_basis_differentiation_is_a_narrowing_not_an_expansion():
     """
     if not DB.exists():
         pytest.skip("db/argus.db not present")
-    con = sqlite3.connect(DB)
+    con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     rows = con.execute(
         "SELECT id, vendor_canonical_name, product_family, source_excerpt "
@@ -774,7 +774,7 @@ def test_description_basis_drop_cohort_is_recomputed_and_reconciles():
         pytest.skip("db/argus.db not present")
     cohort = json.loads((REPO / "tests/fixtures/t2/cohort.json").read_text())
 
-    con = sqlite3.connect(DB)
+    con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
 
     # Re-query the alias blob rather than trusting the module constant: the
@@ -935,7 +935,7 @@ def test_prefix_neutral_shape_occurs_in_the_live_corpus():
     """The allowlist is not hypothetical — assert the shape exists in the DB."""
     if not DB.exists():
         pytest.skip("db/argus.db not present")
-    con = sqlite3.connect(DB)
+    con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
     n = con.execute(
         "SELECT COUNT(*) FROM procurement_records "
         "WHERE vendor_canonical_name LIKE 'THE %'").fetchone()[0]
@@ -961,7 +961,7 @@ def test_guard_verdicts_over_the_live_corpus_are_stable():
     """
     if not DB.exists():
         pytest.skip("db/argus.db not present")
-    con = sqlite3.connect(DB)
+    con = sqlite3.connect(f"file:{DB}?mode=ro", uri=True)
     universe = sorted({r[0] for r in con.execute(
         "SELECT canonical_name FROM manufacturers WHERE query_default='visible'")})
     long_kw = [k for k in universe if not is_short_token(k)]

@@ -402,6 +402,22 @@ def enumerate_filing_attachments(session: requests.Session, fcc_id: str) -> dict
 # §3.3 — Per-attachment fetch (fccid.io path)
 # ============================================================
 
+def attachment_dest(fcc_id: str, doc_type: str, filename: str) -> Path:
+    """Local path for one attachment, slotted by doc_type.
+
+    `filename` comes from an href on a remote page, so only its last path
+    component is used, and the result must stay under RAW_FCCID.
+    """
+    name = Path(urllib.parse.unquote(filename)).name
+    if name in ('', '.', '..'):
+        raise ValueError(f'attachment filename has no file part: {filename!r}')
+    doc_dir_safe = doc_type.replace(' ', '_').lower()
+    dest = RAW_FCCID / fcc_id / doc_dir_safe / name
+    if not dest.resolve().is_relative_to(RAW_FCCID.resolve()):
+        raise ValueError(f'attachment path escapes {RAW_FCCID}: {dest}')
+    return dest
+
+
 def fetch_attachment(session: requests.Session, fcc_id: str, attachment: dict) -> dict:
     """Download one attachment to raw/fccid_io/{fcc_id}/{doc_type}/{filename}; return manifest entry."""
     url = attachment['href']
@@ -419,9 +435,7 @@ def fetch_attachment(session: requests.Session, fcc_id: str, attachment: dict) -
         entry['error'] = f'http={r.status_code}'
         return entry
 
-    # Slot directory by doc_type
-    doc_dir_safe = attachment['doc_type'].replace(' ', '_').lower()
-    dest = RAW_FCCID / fcc_id / doc_dir_safe / attachment['filename']
+    dest = attachment_dest(fcc_id, attachment['doc_type'], attachment['filename'])
     sha = write_with_sha(dest, r.content)
     entry['sha256'] = sha
     entry['size_bytes'] = len(r.content)

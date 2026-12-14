@@ -417,9 +417,10 @@ def http_get(url: str, *, pat: str) -> HttpResponse:
     headers = {
         "User-Agent": UA,
         "Accept": "application/vnd.github+json",
-        "Authorization": f"token {pat}",
     }
     req = urllib.request.Request(url, headers=headers)
+    # Unredirected: urllib copies ordinary headers onto a redirect to any host.
+    req.add_unredirected_header("Authorization", f"token {pat}")
     ctx = ssl.create_default_context()
     t0 = time.time()
     try:

@@ -164,9 +164,10 @@ def fetch_ssidlike(
         headers={
             "User-Agent": "argus-ingest/0.1 (+contact: argus-ingest)",
             "Accept": "application/json",
-            "Authorization": _basic_auth_header(api_name, api_token),
         },
     )
+    # Unredirected: urllib copies ordinary headers onto a redirect to any host.
+    req.add_unredirected_header("Authorization", _basic_auth_header(api_name, api_token))
     try:
         with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:
             return resp.read(), (resp.getcode() or 0), dict(resp.getheaders())

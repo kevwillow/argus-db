@@ -37,6 +37,7 @@ import argparse
 import csv
 import html
 import io
+import ipaddress
 import json
 import os
 import re
@@ -64,6 +65,7 @@ FIELDS = [
 ]
 FACETS = ["identifier_type", "device_category", "source_type", "geographic_scope"]
 PAGE_SIZE = 50
+API_LIMIT = 500        # rows per /api response; the Link header points to the rest
 
 
 # --------------------------------------------------------------------------
@@ -298,7 +300,6 @@ def split_notes(raw: str):
     except ValueError:
         return None, n, True
     return data, n[end:].strip(), False
-    return None, n, True
 
 
 MAX_LIST_ITEMS = 40          # the flat-list join was the one uncapped path
@@ -593,6 +594,16 @@ def clamp_page(raw, total: int) -> int:
     return min(max(1, page), last)
 
 
+def is_loopback_bind(host: str) -> bool:
+    """True when the bind address only answers on this machine."""
+    if host.lower() == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False                     # a host name: assume it is reachable
+
+
 def _hostport(host: str, port: int) -> str:
     return f"[{host}]:{port}" if ":" in host else f"{host}:{port}"
 
@@ -658,7 +669,17 @@ class Handler(BaseHTTPRequestHandler):
             qs = parse_qs(u.query)
             q = {k: v[0] for k, v in qs.items()}
             res = search(self.rows, self._coerce(q))
-            return self._send(json.dumps(res[:500], indent=1).encode(), "application/json")
+            try:
+                offset = max(0, int(q.get("offset") or 0))
+            except ValueError:
+                offset = 0
+            chunk = res[offset:offset + API_LIMIT]
+            headers = [("X-Total-Count", str(len(res)))]
+            if offset + len(chunk) < len(res):
+                nxt = urlencode({**q, "offset": offset + len(chunk)})
+                headers.append(("Link", f'</api?{nxt}>; rel="next"'))
+            return self._send(json.dumps(chunk, indent=1).encode(), "application/json",
+                              headers=headers)
         if u.path not in ("/", "/index.html"):
             return self._send(b"not found", "text/plain", 404)
         qs = parse_qs(u.query)
@@ -683,10 +704,14 @@ class Handler(BaseHTTPRequestHandler):
             out["cmin"] = None
         return out
 
-    def _send(self, body: bytes, ctype: str, code: int = 200):
+    def _send(self, body: bytes, ctype: str, code: int = 200, headers=()):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
+        for name, value in headers:
+            self.send_header(name, value)
+        # Search terms ride in the URL; keep the page out of the browser cache.
+        self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         # frame-ancestors is NOT implied by default-src. Without it any website
@@ -707,7 +732,7 @@ def main() -> int:
                     help="read the SQLite database instead of the CSV export")
     ap.add_argument("--port", type=int, default=8787)
     ap.add_argument("--host", default="127.0.0.1",
-                    help="bind address; anything other than 127.0.0.1 exposes the UI")
+                    help="bind address; a non-loopback address exposes the UI")
     ap.add_argument("--allow-host", action="append", default=[], metavar="NAME",
                     help="extra host name or address browsers will use to reach a "
                          "non-loopback bind (repeatable), e.g. the machine's LAN IP")
@@ -735,7 +760,7 @@ def main() -> int:
     Handler.mfr_list = [m for m, _ in Counter(
         norm(r.get("manufacturer")) for r in rows if norm(r.get("manufacturer"))).most_common()]
 
-    if a.host != "127.0.0.1":
+    if not is_loopback_bind(a.host):
         print(f"WARNING: binding {a.host} exposes this UI beyond your machine.\n"
               f"         Argus is a surveillance-detection database; a shared instance\n"
               f"         accumulates a record of who searched which identifiers.\n", file=sys.stderr)

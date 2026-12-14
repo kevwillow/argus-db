@@ -66,6 +66,8 @@ import sqlite3
 import zipfile
 from pathlib import Path
 
+from db.sources._zip_cap import read_capped
+
 REPO = Path(__file__).resolve().parents[2]
 DB = REPO / "db" / "argus.db"
 OUT_DIR = REPO / "extraction_outputs" / "mac393_c6_petkid"
@@ -294,14 +296,14 @@ def _dex_blobs(vendor: str) -> list[tuple[str, bytes]]:
     out: list[tuple[str, bytes]] = []
     with zipfile.ZipFile(REPO / apk["rel_path"]) as z:
         if apk["xapk_base"]:
-            with zipfile.ZipFile(io.BytesIO(z.read(apk["xapk_base"]))) as inner:
+            with zipfile.ZipFile(io.BytesIO(read_capped(z, apk["xapk_base"]))) as inner:
                 for n in sorted(inner.namelist()):
                     if re.fullmatch(r"classes\d*\.dex", n):
-                        out.append((n, inner.read(n)))
+                        out.append((n, read_capped(inner, n)))
         else:
             for n in sorted(z.namelist()):
                 if re.fullmatch(r"classes\d*\.dex", n):
-                    out.append((n, z.read(n)))
+                    out.append((n, read_capped(z, n)))
     _dex_cache[vendor] = out
     return out
 

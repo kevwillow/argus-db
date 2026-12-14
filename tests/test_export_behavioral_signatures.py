@@ -367,6 +367,14 @@ def test_argus_run_id_changes_when_data_changes() -> None:
     assert a != b
 
 
+def test_argus_run_id_changes_when_only_the_threshold_changes() -> None:
+    """threshold_json ships in every entry, so a threshold edit changes the
+    export and must change the run id."""
+    a = _derive_argus_run_id([_row(id=1, threshold_json='{"count": 3}')])
+    b = _derive_argus_run_id([_row(id=1, threshold_json='{"count": 5}')])
+    assert a != b
+
+
 def test_argus_run_id_namespace_distinct_from_lynceus() -> None:
     """The behavioral_signatures namespace must NOT collide with the Lynceus
     exporter's namespace (so a hypothetical fingerprint collision can't

@@ -57,6 +57,8 @@ from dataclasses import dataclass, asdict
 from pathlib import Path
 from typing import Optional
 
+from db.sources._zip_cap import check_total
+
 REPO = Path(__file__).resolve().parents[2]
 DB = REPO / "db" / "argus.db"
 OUT_DIR = REPO / "extraction_outputs" / "mac366_cohort3_drones"
@@ -497,12 +499,14 @@ def _verify_apk_evidence(b: Behavioral) -> str:
     try:
         with tempfile.TemporaryDirectory() as td:
             # XAPK split bundle? extract inner base apk(s) first.
+            check_total(apk)
             subprocess.run(["unzip", "-o", "-q", str(apk), "-d", td], check=False,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             inner = list(Path(td).rglob("*.apk"))
             dexdir = Path(td) / "_dex"
             dexdir.mkdir(exist_ok=True)
             for ia in (inner or [apk]):
+                check_total(ia)
                 subprocess.run(["unzip", "-o", "-q", str(ia), "classes*.dex", "-d", str(dexdir)],
                                check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             blob = b"".join(p.read_bytes() for p in dexdir.glob("classes*.dex"))

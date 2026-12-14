@@ -565,6 +565,15 @@ def test_allowed_hosts_cover_wildcard_ipv6_uppercase_and_extra(gui):
     assert gui.browser_url("::1", 8787) == "http://[::1]:8787"
 
 
+@pytest.mark.parametrize("host,loopback", [
+    ("127.0.0.1", True), ("127.0.0.2", True), ("::1", True), ("localhost", True),
+    ("LocalHost", True), ("0.0.0.0", False), ("::", False), ("192.168.1.5", False),
+    ("box.lan", False),
+])
+def test_exposure_warning_skips_only_loopback_binds(gui, host, loopback):
+    assert gui.is_loopback_bind(host) is loopback
+
+
 def test_421_carries_the_security_headers(gui, rows):
     import http.client
     import threading
@@ -593,3 +602,45 @@ def test_cut_excerpt_and_description_say_so(gui):
     row = {"identifier": "x", "model": "m" * 200, "source_excerpt": "s" * 900}
     page = gui.render([row], 1, {}, {f: [] for f in gui.FACETS}, {}, 1, "csv")
     assert "(90 more characters)" in page and "(500 more characters)" in page
+
+
+def _serve_gui(gui, rows):
+    import threading
+    from http.server import ThreadingHTTPServer
+
+    gui.Handler.rows = rows
+    gui.Handler.meta = {}
+    gui.Handler.mfr_list = []
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), gui.Handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, f"http://127.0.0.1:{srv.server_address[1]}"
+
+
+def test_responses_ask_the_browser_not_to_store_them(gui, rows):
+    """Search terms are in the URL; a cached page would keep them on disk."""
+    from urllib.request import urlopen
+    srv, base = _serve_gui(gui, rows)
+    try:
+        for path in ("/?q=axon", "/api?q=axon"):
+            assert urlopen(base + path).headers.get("Cache-Control") == "no-store", path
+    finally:
+        srv.shutdown()
+
+
+def test_api_says_how_many_matched_and_where_the_next_page_is(gui, rows, monkeypatch):
+    from urllib.request import urlopen
+    monkeypatch.setattr(gui, "API_LIMIT", 2)
+    expect = gui.search(rows, {"identifier_type": "oui"})
+    assert len(expect) > 2, "fixture needs more than one page of OUIs"
+    srv, base = _serve_gui(gui, rows)
+    try:
+        got, url = [], base + "/api?identifier_type=oui"
+        while url:
+            r = urlopen(url)
+            assert r.headers["X-Total-Count"] == str(len(expect))
+            got += json.loads(r.read())
+            link = r.headers.get("Link")
+            url = base + link[1:link.index(">")] if link else None
+        assert [x["id"] for x in got] == [x["id"] for x in expect]
+    finally:
+        srv.shutdown()
