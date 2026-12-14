@@ -7,10 +7,12 @@ or archive must not reach the local filesystem, another host, or memory.
 from __future__ import annotations
 
 import contextlib
+import importlib
 import importlib.util
 import io
 import sys
 import threading
+import types
 import zipfile
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -31,20 +33,38 @@ def _load(rel: str):
 
 # ── fccid.io attachment path traversal ──────────────────────────────────────
 
+@pytest.fixture
+def fccid_script(monkeypatch):
+    """Load mac101 even where requests and bs4 are not installed (public CI).
+
+    attachment_dest uses neither, so stand-ins let the traversal tests run
+    everywhere instead of being skipped.
+    """
+    for name, attr in (("requests", None), ("bs4", "BeautifulSoup")):
+        try:
+            importlib.import_module(name)
+        except ImportError:
+            stub = types.ModuleType(name)
+            if attr:
+                setattr(stub, attr, object)
+            monkeypatch.setitem(sys.modules, name, stub)
+    return _load("scripts/mac101_fccid_pull.py")
+
+
 @pytest.mark.parametrize("filename", [
     "../../../../tmp/owned.pdf",
     "..%2F..%2F..%2Ftmp%2Fowned.pdf",
     "/tmp/owned.pdf",
 ])
-def test_fccid_attachment_dest_stays_under_raw_fccid(filename):
-    m = _load("scripts/mac101_fccid_pull.py")
+def test_fccid_attachment_dest_stays_under_raw_fccid(filename, fccid_script):
+    m = fccid_script
     dest = m.attachment_dest("2AB3C-100", "Test Report", filename)
     assert dest.resolve().is_relative_to(m.RAW_FCCID.resolve())
     assert dest.name == "owned.pdf"
 
 
-def test_fccid_attachment_dest_refuses_a_name_with_no_file_part():
-    m = _load("scripts/mac101_fccid_pull.py")
+def test_fccid_attachment_dest_refuses_a_name_with_no_file_part(fccid_script):
+    m = fccid_script
     with pytest.raises(ValueError):
         m.attachment_dest("2AB3C-100", "Test Report", "..")
 
