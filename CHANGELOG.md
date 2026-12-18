@@ -17,13 +17,14 @@ All notable changes to Argus are documented in this file. The format is loosely 
 ## Unreleased
 
 Fixes from five outside reviews of the v2.0.0 tree. `schema_version` is unchanged at **35**
-(migrations 0068 and 0069 are data-only).
+(migrations 0068, 0069 and 0070 are data-only).
 
 ### If you consume the feeds, read this part
 
-**Three rows were withdrawn, and the feeds moved.** Active identifiers **45,809 -> 45,806**. The
+**36 rows were withdrawn, and the feeds moved.** Active identifiers **45,809 -> 45,773**. The
 standard feed goes **1,017 -> 1,035**, the high-confidence feed **507 -> 504**, and the behavioral
-feed **132 -> 124**.
+feed **132 -> 124**. The 33 rows 0070 withdraws were never in the JSON feeds, so they leave only
+`argus_export.csv`.
 
 ### Data
 
@@ -37,6 +38,13 @@ feed **132 -> 124**.
 - **0068** removes local file paths from the notes of 38 rows.
 - **0069** moves five more Rayhunter signatures from `imsi_catcher` to `unknown`. They are the USB
   ids of the modems Rayhunter runs on (Orbic RC400L, FY UZ801, Quectel in the PinePhone).
+- **0070** withdraws 33 FCC rows attributed to Axon. They came from a search of fccid.io for the
+  text "axon", which also matched Maxon Telecom (grantee `AWW`, 31 rows) and Shaxon Industries
+  (grantee `DGN`, 2 rows). The FCC grantee list names those two companies as the owners. Axon's own
+  grantee code, `X4G`, is unaffected.
+- **0070** records Axon as the parent of Dedrone and Fusus, both bought by Axon in 2024. Both stay
+  visible brands in their own right. No query reads the parent link yet, so search and export
+  results do not change.
 
 ### Fixed
 
@@ -83,6 +91,9 @@ feed **132 -> 124**.
   hash-pinned files in `.github/requirements/`.
 - Dependabot opens weekly update PRs for both, and a CodeQL workflow scans the Python code and
   the workflows.
+- An OpenSSF Scorecard workflow publishes the repository's score (#8).
+- Atheris fuzz targets run under ClusterFuzzLite, and a written test policy says which tests a
+  change needs (#9).
 
 ## v2.0.0 - 2026-09-30
 
