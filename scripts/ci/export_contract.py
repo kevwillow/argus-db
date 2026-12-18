@@ -130,13 +130,13 @@ CSV_COLUMNS = (
     "notes",
 )
 
-CSV_ROW_COUNT = 45_806
+CSV_ROW_COUNT = 45_773
 CSV_BLANK_CONFIDENCE = 174
 CSV_ZERO_CONFIDENCE = 262
 
 # --- the argus_record_id duplicate population; see trap 4 in the docstring ---
-CSV_DISTINCT_RECORD_IDS = 45_776
-# Rows beyond one-per-id: 45,806 - 45,776. This is a SURPLUS, and it is NOT the
+CSV_DISTINCT_RECORD_IDS = 45_743
+# Rows beyond one-per-id: 45,773 - 45,743. This is a SURPLUS, and it is NOT the
 # number of rows that share an id -- that is CSV_ROWS_WITH_SHARED_ID, below.
 CSV_DUPLICATE_EXCESS_ROWS = 30
 # Ids that appear on more than one row.
@@ -176,7 +176,7 @@ NON_PUBLIC_URL_SCHEMES = (
 ALL_URL_SCHEMES = PUBLIC_URL_SCHEMES + NON_PUBLIC_URL_SCHEMES
 
 URL_SCHEME_COUNTS = {
-    "https://": 44_811,
+    "https://": 44_778,
     "http://": 60,
     "wave_i_aggregate:": 660,
     "apkcombo:": 188,
@@ -184,7 +184,7 @@ URL_SCHEME_COUNTS = {
     "argus-internal:": 73,
     "manufacturer_app:": 2,
 }
-PUBLIC_URL_ROWS = 44_871
+PUBLIC_URL_ROWS = 44_838
 NON_PUBLIC_URL_ROWS = 935
 
 # The three JSON feeds. Each is an OBJECT of shape {"_meta": {...},

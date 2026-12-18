@@ -1,16 +1,16 @@
 {
   "_meta": {
     "argus_version": "35",
-    "exported_at": "2026-12-13T05:21:50Z",
+    "exported_at": "2026-12-17T23:55:09Z",
     "record_count": 504,
     "confidence_threshold": 70,
     "geographic_scope_filter": [
       "US"
     ],
-    "argus_run_id": "f69d182e-72f3-51bd-93ce-d632c6193040",
-    "source_record_count": 45806,
+    "argus_run_id": "809e5e13-6fa6-5f9f-b628-3dd3d0989a8b",
+    "source_record_count": 45773,
     "dropped_in_export": {
-      "unknown_category": 35901,
+      "unknown_category": 35868,
       "generic_reserved_uuid": 0,
       "ssid_pattern": 0,
       "ssid_pattern_fp_hold": 7,
