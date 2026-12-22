@@ -71,7 +71,7 @@ ANCHORED_RE = re.compile(
 # 4-digit numbers elsewhere in the corpus are not swept in.
 BARE_RE = re.compile(r"(?<![\w.-])(\d{4})(?![\w.-])")
 SLOT_CONTEXT_RE = re.compile(
-    r"\b(?:slot|migration|mig-|db/migrations|CLAIMED|RESERVED|APPLIED|STAGED|DRAFT)\b", re.I)
+    r"\b(?:slot|migration|mig-|db/migrations|CLAIMED|RESERVED|RESERVES|APPLIED|STAGED|DRAFT)\b", re.I)
 
 # Verbatim signatures of this tool's own stdout. A pasted report is not a reservation. Only
 # strings this tool emits and prose never contains -- "MAC-574 already holds 0046" is a sentence
