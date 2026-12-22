@@ -101,7 +101,9 @@ def test_status_survives_a_db_missing_optional_tables(tmp_path: Path) -> None:
     assert "Last extraction run: (none yet)" in out
 
 
-@pytest.mark.parametrize("cmd", ["export", "validate"])
+# `validate` left this list when it was implemented; its exit codes are
+# covered in tests/test_argus_cli_validate.py.
+@pytest.mark.parametrize("cmd", ["export"])
 def test_unimplemented_commands_exit_nonzero(cmd: str) -> None:
     assert argus_cli.main([cmd]) != 0
 

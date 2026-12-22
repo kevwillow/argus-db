@@ -7,7 +7,10 @@ Subcommands per PROJECT_BIBLE.md §6 Phase 1 step 2:
   query <identifier>  Look up a normalized identifier in the `identifiers`
                       table. Tries exact match first, then OUI-prefix match.
   export              Stub — full implementation lands in Phase 5 (§7.5).
-  validate            Stub — full implementation lands in Phase 5 (§7.4).
+  validate            Offline, read-only checks per PROJECT_BIBLE.md §7.4:
+                      identifier format, known-fake list, confidence band,
+                      required fields. Exit 0 clean, 1 rows fail, 2 could
+                      not run. Same --source rules as status and query.
 
 Data source resolution (`--source`, default `auto`):
 
@@ -44,12 +47,14 @@ Usage:
     python3 argus_cli.py --source db status
     python3 argus_cli.py export
     python3 argus_cli.py validate
+    python3 argus_cli.py validate --limit 50
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
+import itertools
 import json
 import re
 import sqlite3
@@ -620,10 +625,329 @@ def cmd_export(args: argparse.Namespace) -> int:
     return 2
 
 
+# ─── validate ──────────────────────────────────────────────────────────────
+#
+# Offline, read-only checks from PROJECT_BIBLE.md §7.4 that need no network
+# and no registry lookup: identifier format, the §7.3 known-fake list,
+# confidence against METHODOLOGY.md §5, and the NOT NULL columns of
+# `identifiers` (DATA_DICTIONARY.md §4.1). Re-fetching source_url and the
+# manufacturer / duplicate checks are out of scope.
+
+# NOT NULL columns of `identifiers` other than the primary key.
+VALIDATE_REQUIRED = ("identifier", "identifier_type", "device_category",
+                     "source_url", "source_type")
+VALIDATE_COLUMNS = ("id",) + VALIDATE_REQUIRED + ("confidence", "notes")
+
+_HEX2 = r"[0-9a-f]{2}"
+_UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+
+# Only types whose format the docs state plainly. Everything else is
+# counted and reported as "not checked", never silently passed.
+#   mac/bssid/oui/mac_range: METHODOLOGY §6.1, lowercased, colon separated,
+#     sub-OUI allocations carry an explicit /N mask.
+#   BLE UUID types: METHODOLOGY §6.1, lowercased RFC 4122 form, no 0x.
+#   ble_manufacturer_id / ble_company_id: METHODOLOGY §4.2, 2-byte SIG
+#     value written 0x004C. Case is not specified, so either is accepted.
+#   firmware_sha256_hash: a SHA-256 digest, 64 hex digits.
+#   icao_24bit_address: METHODOLOGY §4.2, a 24-bit address, 6 hex digits.
+#   imei_tac: DATA_DICTIONARY §4.1, an 8-digit Type Allocation Code.
+IDENTIFIER_FORMATS: dict[str, tuple[re.Pattern, str]] = {
+    "mac": (re.compile(rf"{_HEX2}(:{_HEX2}){{5}}"),
+            "6 lowercase hex octets, colon separated"),
+    "bssid": (re.compile(rf"{_HEX2}(:{_HEX2}){{5}}"),
+              "6 lowercase hex octets, colon separated"),
+    "oui": (re.compile(rf"{_HEX2}(:{_HEX2}){{2}}"),
+            "3 lowercase hex octets, colon separated"),
+    "mac_range": (re.compile(rf"{_HEX2}(:{_HEX2}){{2}}(:[0-9a-f]{{1,2}}){{0,3}}"
+                             r"/[0-9]{1,2}"),
+                  "lowercase colon-separated prefix with an explicit /N mask"),
+    "ble_uuid": (re.compile(_UUID), "lowercase RFC 4122 UUID"),
+    "ble_service": (re.compile(_UUID), "lowercase RFC 4122 UUID"),
+    "ble_service_uuid": (re.compile(_UUID), "lowercase RFC 4122 UUID"),
+    "ble_characteristic": (re.compile(_UUID), "lowercase RFC 4122 UUID"),
+    "ble_manufacturer_id": (re.compile(r"0x[0-9A-Fa-f]{4}"),
+                            "0x followed by 4 hex digits"),
+    "ble_company_id": (re.compile(r"0x[0-9A-Fa-f]{4}"),
+                       "0x followed by 4 hex digits"),
+    "firmware_sha256_hash": (re.compile(r"[0-9A-Fa-f]{64}"), "64 hex digits"),
+    "icao_24bit_address": (re.compile(r"[0-9A-Fa-f]{6}"), "6 hex digits"),
+    "imei_tac": (re.compile(r"[0-9]{8}"), "8 decimal digits"),
+}
+
+# Types the §7.3 list applies to. The list is written for 6-octet MACs and
+# "the same patterns" at the 3-octet OUI level.
+KNOWN_FAKE_TYPES = ("mac", "bssid", "oui")
+
+# §7.3 fixed values and prefixes, 6-octet form.
+_FAKE_EXACT_MAC = {"aa:bb:cc:dd:ee:ff", "00:11:22:33:44:55",
+                   "12:34:56:78:9a:bc", "00:00:00:00:00:00",
+                   "ff:ff:ff:ff:ff:ff"}
+_FAKE_PREFIX_MAC = ("de:ad:be:ef:", "ca:fe:ba:be:", "ba:db:00:b5:")
+# The same patterns cut to 3 octets. The two RFC 7042 ranges are NOT cut
+# down: their 3-octet heads (00:00:5e, 02:00:5e) are IANA's real OUI, so
+# only the full documentation ranges are matched.
+_FAKE_EXACT_OUI = {m[:8] for m in _FAKE_EXACT_MAC} | {
+    p[:8] for p in _FAKE_PREFIX_MAC}
+
+
+def _known_fake_reason(identifier: str) -> str | None:
+    """The §7.3 pattern an identifier matches, or None. Case-insensitive."""
+    value = identifier.strip().lower()
+    octets = value.split(":")
+    if not all(re.fullmatch(_HEX2, o) for o in octets):
+        return None
+    if len(octets) == 6:
+        if value.startswith("00:00:5e:00:53:"):
+            return "RFC 7042 IPv4 documentation range 00:00:5e:00:53:xx"
+        if value in _FAKE_EXACT_MAC:
+            return f"documentation example {value}"
+        for prefix in _FAKE_PREFIX_MAC:
+            if value.startswith(prefix):
+                return f"documentation pattern {prefix}*:*"
+    elif len(octets) == 8:
+        if value.startswith("02:00:5e:10:00:00:00:") and octets[7] != "00":
+            return "RFC 7042 IPv6 documentation range 02:00:5e:10:00:00:00:xx"
+        return None
+    elif len(octets) == 3:
+        if value in _FAKE_EXACT_OUI:
+            return f"documentation pattern {value} (3-octet form)"
+    else:
+        return None
+    nums = [int(o, 16) for o in octets]
+    if len(set(nums)) == 1:
+        return "all octets identical"
+    if all(b - a == 1 for a, b in itertools.pairwise(nums)):
+        return "octets follow a strictly monotonic +1 sequence"
+    return None
+
+
+# METHODOLOGY §5.1 default bands, inclusive. The operational scale stops at
+# 99 (METHODOLOGY §5), so `official`'s "90 to 100" is checked as 90..99.
+CONFIDENCE_SCALE = (0, 99)
+CONFIDENCE_BANDS: dict[str, tuple[int, int]] = {
+    "official": (90, 99),
+    "primary_registry": (70, 85),
+    "regulatory": (80, 95),
+    "judicial_filing": (80, 95),
+    "disclosure_filing": (80, 95),
+    "procurement_disclosure": (80, 95),
+    "manufacturer_doc": (75, 90),
+    "manufacturer_app": (60, 95),
+    "procurement": (70, 85),
+    "academic": (70, 90),
+    "foia": (65, 85),
+    "crowdsourced": (50, 75),
+    "inferred": (30, 70),
+}
+# METHODOLOGY §5.1 / §5.3: primary_registry reaches 95 only with cross-band
+# corroboration. The documented marker for that is the
+# `notes.cross_source_corroboration[]` field (DATA_DICTIONARY §4.1).
+PRIMARY_REGISTRY_CORROBORATED_MAX = 95
+CORROBORATION_MARKER = "cross_source_corroboration"
+# METHODOLOGY §11, subsection 11.2 (CP29): the hostname types carry their
+# own ladder in place of the source-type band. Each entry is the whole
+# ladder, lowest floor to highest ceiling; which rung a row is on (single-
+# source, cross-source, firmware cert) needs provenance the export does not
+# carry, so the rung itself is not checked.
+TYPE_BANDS: dict[str, tuple[int, int]] = {
+    "vendor_controlled_hostname": (75, 99),
+    "vendor_cloud_endpoint_url": (80, 97),
+    "vendor_controlled_hostname_deprecated": (80, 87),
+}
+# PROJECT_BIBLE §7.3: an unattested LAA MAC is capped at 40 and noted
+# `lab_bit_set`, which may put it below its source band's floor.
+LAA_CAP = 40
+LAA_NOTE = "lab_bit_set"
+
+
+def _confidence_check(row: dict, tallies: dict) -> str | None:
+    """Return a failure reason, or None. Updates the exception tallies."""
+    raw = row.get("confidence")
+    if raw is None or str(raw).strip() == "":
+        # DATA_DICTIONARY §4.1: blank is UNSCORED, a documented state.
+        tallies["unscored"] += 1
+        return None
+    text = str(raw).strip()
+    if not re.fullmatch(r"-?[0-9]+", text):
+        return f"confidence {text!r} is not an integer on the 0..99 scale"
+    value = int(text)
+    lo, hi = CONFIDENCE_SCALE
+    if not lo <= value <= hi:
+        return f"confidence {value} is outside the operational scale {lo}..{hi}"
+    itype = (row.get("identifier_type") or "").strip()
+    if itype in TYPE_BANDS:
+        floor, ceiling = TYPE_BANDS[itype]
+        if floor <= value <= ceiling:
+            tallies["cp29"] += 1
+            return None
+        return (f"confidence {value} is outside the {itype} ladder "
+                f"{floor}..{ceiling} (METHODOLOGY 11.2)")
+    stype = (row.get("source_type") or "").strip()
+    band = CONFIDENCE_BANDS.get(stype)
+    if band is None:
+        return f"source_type {stype!r} has no documented confidence band"
+    floor, ceiling = band
+    notes = row.get("notes") or ""
+    if (stype == "primary_registry" and ceiling < value
+            <= PRIMARY_REGISTRY_CORROBORATED_MAX
+            and CORROBORATION_MARKER in notes):
+        tallies["corroborated"] += 1
+        return None
+    if value < floor and value <= LAA_CAP and LAA_NOTE in notes:
+        tallies["laa"] += 1
+        return None
+    if floor <= value <= ceiling:
+        return None
+    detail = ""
+    if stype == "primary_registry" and value > ceiling:
+        if value <= PRIMARY_REGISTRY_CORROBORATED_MAX:
+            detail = (f"; above {ceiling} needs a {CORROBORATION_MARKER} "
+                      "marker in notes")
+        else:
+            detail = (f"; corroborated ceiling is "
+                      f"{PRIMARY_REGISTRY_CORROBORATED_MAX}")
+    return (f"confidence {value} is outside the {stype} band "
+            f"{floor}..{ceiling}{detail}")
+
+
+def _validate_rows_from_exports(args: argparse.Namespace):
+    csv_path = _require_export_csv(_exports_dir(args))
+    with csv_path.open(newline="", encoding="utf-8") as fh:
+        first = fh.readline()
+        if not _parse_meta_line(first):
+            fh.seek(0)
+        header = next(csv.reader(fh), [])
+    missing = [c for c in VALIDATE_COLUMNS if c not in header]
+    if missing:
+        raise SystemExit(f"argus_cli: {csv_path} lacks column(s) "
+                         f"{', '.join(missing)}; cannot validate.")
+    return f"shipped exports ({csv_path})", list(_csv_rows(csv_path))
+
+
+def _validate_rows_from_db(args: argparse.Namespace):
+    db_path: Path = args.db_path
+    conn = _open(db_path)
+    try:
+        cols = {r["name"] for r in conn.execute(
+            "PRAGMA table_info(identifiers)")}
+        missing = [c for c in VALIDATE_COLUMNS if c not in cols]
+        if missing:
+            raise SystemExit(f"argus_cli: identifiers table in {db_path} "
+                             f"lacks column(s) {', '.join(missing)}; "
+                             "cannot validate.")
+        where = " WHERE superseded_by IS NULL" if "superseded_by" in cols else ""
+        rows = [dict(r) for r in conn.execute(
+            f"SELECT {', '.join(VALIDATE_COLUMNS)} FROM identifiers{where} "
+            "ORDER BY id")]
+    finally:
+        conn.close()
+    label = f"canonical DB ({db_path}), active rows (superseded_by IS NULL)"
+    return label, rows
+
+
 def cmd_validate(args: argparse.Namespace) -> int:
-    print("validate: not implemented in this CLI (see PROJECT_BIBLE.md §7.4).",
-          file=sys.stderr)
-    return 2
+    """Run the offline §7.4 checks. Exit 0 clean, 1 rows fail, 2 cannot run."""
+    try:
+        if _resolve_source(args) == "exports":
+            label, rows = _validate_rows_from_exports(args)
+        else:
+            label, rows = _validate_rows_from_db(args)
+    except SystemExit as exc:
+        print(exc.code if isinstance(exc.code, str) else
+              "argus_cli: validate could not read its source.",
+              file=sys.stderr)
+        return 2
+    except (OSError, csv.Error, sqlite3.Error, UnicodeDecodeError) as exc:
+        print(f"argus_cli: validate could not read its source: {exc}",
+              file=sys.stderr)
+        return 2
+
+    failures: dict[str, int] = {"required_fields": 0, "format": 0,
+                                "known_fake": 0, "confidence": 0}
+    tallies = {"unscored": 0, "corroborated": 0, "laa": 0, "cp29": 0}
+    format_checked = 0
+    not_checked: dict[str, int] = {}
+    fake_checked = 0
+    by_row: dict[str, list[str]] = {}
+    row_ids: dict[str, object] = {}
+
+    for row in rows:
+        rid = str(row.get("id"))
+        row_ids[rid] = row.get("id")
+        reasons: list[str] = []
+
+        blank = [f for f in VALIDATE_REQUIRED
+                 if row.get(f) is None or str(row.get(f)).strip() == ""]
+        if blank:
+            failures["required_fields"] += 1
+            reasons.append(f"required_fields: blank {', '.join(blank)}")
+
+        identifier = str(row.get("identifier") or "")
+        itype = str(row.get("identifier_type") or "").strip()
+        fmt = IDENTIFIER_FORMATS.get(itype)
+        if fmt is None:
+            not_checked[itype or "(blank)"] = not_checked.get(
+                itype or "(blank)", 0) + 1
+        else:
+            format_checked += 1
+            pattern, expected = fmt
+            if not pattern.fullmatch(identifier):
+                failures["format"] += 1
+                reasons.append(f"format: {itype} {identifier!r} is not "
+                               f"{expected}")
+
+        if itype in KNOWN_FAKE_TYPES:
+            fake_checked += 1
+            why = _known_fake_reason(identifier)
+            if why:
+                failures["known_fake"] += 1
+                reasons.append(f"known_fake: {identifier!r} matches {why}")
+
+        why = _confidence_check(row, tallies)
+        if why:
+            failures["confidence"] += 1
+            reasons.append(f"confidence: {why}")
+
+        if reasons:
+            by_row.setdefault(rid, []).extend(reasons)
+
+    total = len(rows)
+    print(f"Argus validate: {label}")
+    print(f"Rows checked: {total}")
+    print()
+    print("Checks (rows failing each check):")
+    print(f"  required_fields: {failures['required_fields']} failed "
+          f"of {total} ({', '.join(VALIDATE_REQUIRED)})")
+    nc_total = sum(not_checked.values())
+    print(f"  format: {failures['format']} failed of {format_checked} checked; "
+          f"not checked: {nc_total} (no documented format for the type)")
+    for itype, n in sorted(not_checked.items(), key=lambda kv: (-kv[1], kv[0])):
+        print(f"    {itype}: {n}")
+    print(f"  known_fake: {failures['known_fake']} failed of {fake_checked} "
+          f"checked (types {', '.join(KNOWN_FAKE_TYPES)})")
+    scored = total - tallies["unscored"]
+    print(f"  confidence: {failures['confidence']} failed of {scored} scored")
+    print(f"    unscored (blank, documented, not failed): {tallies['unscored']}")
+    print(f"    primary_registry above 85 with corroboration marker: "
+          f"{tallies['corroborated']}")
+    print(f"    lab_bit_set cap: {tallies['laa']}")
+    print(f"    CP29 hostname ladder (METHODOLOGY 11.2): {tallies['cp29']}")
+    print()
+
+    def _order(rid: str):
+        return _row_sort_key({"id": row_ids[rid]})
+
+    failing = sorted(by_row, key=_order)
+    print(f"Failing rows: {len(failing)}")
+    limit = getattr(args, "limit", None)
+    shown = failing if limit is None else failing[:max(limit, 0)]
+    for rid in shown:
+        for reason in by_row[rid]:
+            print(f"  id={rid} {reason}")
+    if len(shown) < len(failing):
+        print(f"  ... {len(failing) - len(shown)} more failing row(s) not "
+              f"shown (--limit {limit}); run without --limit to list all.")
+    return 1 if failing else 0
 
 
 # ─── argparse wiring ───────────────────────────────────────────────────────
@@ -702,7 +1026,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--source",
         choices=SOURCE_CHOICES,
         default="auto",
-        help="Where status/query read from. 'auto' (default) uses the "
+        help="Where status, query and validate read from. 'auto' (default) uses the "
              "canonical DB when present and otherwise falls back to "
              "exports/; 'db' requires the canonical DB and hard-fails "
              "without it; 'exports' always reads exports/.",
@@ -723,7 +1047,14 @@ def build_parser() -> argparse.ArgumentParser:
     e = sub.add_parser("export", help="(Phase 5 stub)")
     e.set_defaults(func=cmd_export)
 
-    v = sub.add_parser("validate", help="(Phase 5 stub)")
+    v = sub.add_parser(
+        "validate",
+        help="offline checks per PROJECT_BIBLE.md §7.4 (exit 0 clean, "
+             "1 rows fail, 2 could not run)")
+    v.add_argument(
+        "--limit", type=int, default=None, metavar="N",
+        help="list at most N failing rows (the count of rows left out is "
+             "always printed). Default: list all.")
     v.set_defaults(func=cmd_validate)
 
     return parser
