@@ -356,6 +356,9 @@ class FetchStats:
     word_boundary_dropped: int = 0
     cap_hit: bool = False
     fetched_url: str = ""
+    # Set when a 200 response could not be read as a JSON array of matters
+    # (empty body, HTML, truncated JSON, or a non-array JSON value).
+    parse_error: str = ""
 
 
 def fetch_one(
@@ -391,10 +394,13 @@ def fetch_one(
         results = json.loads(body.decode("utf-8"))
     except json.JSONDecodeError as e:
         LOG.warning("JSON decode error %s on %s/%s — staging zero", e, client, label)
+        stats.parse_error = f"{type(e).__name__}: {e}"
         time.sleep(sleep_seconds)
         return [], stats
 
     if not isinstance(results, list):
+        LOG.warning("non-array JSON on %s/%s, staging zero", client, label)
+        stats.parse_error = f"expected a JSON array, got {type(results).__name__}"
         results = []
 
     stats.raw_results_total = len(results)
@@ -492,6 +498,7 @@ def _upsert_source(
     archive_byte_count: int,
     raw_subdir: str,
     licenses: dict[str, str],
+    last_status: str = "ok",
 ) -> int:
     notes = json.dumps(
         {
@@ -521,13 +528,13 @@ def _upsert_source(
         conn.execute(
             "UPDATE sources SET name = ?, source_type = ?, tier = ?, "
             "last_fetched_at = ?, last_status = ?, notes = ? WHERE id = ?",
-            (SOURCE_NAME, SOURCE_TYPE, TIER, fetched_at, "ok", notes, sid),
+            (SOURCE_NAME, SOURCE_TYPE, TIER, fetched_at, last_status, notes, sid),
         )
         return sid
     cur = conn.execute(
         "INSERT INTO sources (name, url, source_type, tier, "
         "last_fetched_at, last_status, notes) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        (SOURCE_NAME, SOURCE_URL, SOURCE_TYPE, TIER, fetched_at, "ok", notes),
+        (SOURCE_NAME, SOURCE_URL, SOURCE_TYPE, TIER, fetched_at, last_status, notes),
     )
     return int(cur.lastrowid)
 
@@ -556,6 +563,42 @@ def _finish_run(
         "records_out = ?, errors = ?, status = ?, notes = ? WHERE id = ?",
         (_utc_now(), records_in, records_out, errors, status, notes, run_id),
     )
+
+
+def _record_failed_run(
+    conn: sqlite3.Connection,
+    *,
+    agent_id: str,
+    error: BaseException,
+    insert_source,
+) -> None:
+    """Undo a failed stage and record the failure.
+
+    The rollback discards the DELETE, any rows already inserted and the
+    source-row update made for this run, so the last good batch and the
+    source notes that describe it stay in place. The source is then marked
+    `last_status='failed'` and a `failed` extraction_runs row is written.
+    `insert_source` is called only when no source row existed before.
+    """
+    conn.rollback()
+    row = conn.execute(
+        "SELECT id FROM sources WHERE url = ?", (SOURCE_URL,)
+    ).fetchone()
+    sid = int(row[0]) if row is not None else insert_source()
+    conn.execute(
+        "UPDATE sources SET last_status = ? WHERE id = ?", ("failed", sid)
+    )
+    run_id = _start_run(conn, agent_id=agent_id, source_id=sid)
+    _finish_run(
+        conn,
+        run_id,
+        records_in=0,
+        records_out=0,
+        errors=1,
+        status="failed",
+        notes=f"{type(error).__name__}: {error}",
+    )
+    conn.commit()
 
 
 # ─── Staging ─────────────────────────────────────────────────────────────
@@ -915,12 +958,15 @@ def ingest(
                         "vendor_label": label,
                         "ratchet_proposed": "phase_5_pagination",
                     })
-                if stats.http_status not in (200, 0):
-                    fetch_failures.append({
+                if stats.http_status not in (200, 0) or stats.parse_error:
+                    failure = {
                         "client": client,
                         "vendor_label": label,
                         "http_status": stats.http_status,
-                    })
+                    }
+                    if stats.parse_error:
+                        failure["parse_error"] = stats.parse_error
+                    fetch_failures.append(failure)
 
             if client_total_results == 0:
                 zero_hits_jurisdictions.append(client)
@@ -969,14 +1015,18 @@ def ingest(
         )
 
         # ── 3. sources + extraction_runs + stage ───────────────────────
-        sid = _upsert_source(
-            conn,
+        source_kwargs = dict(
             fetched_at=_utc_now(),
             archive_sha256=archive_sha256,
             archive_byte_count=archive_byte_count,
             raw_subdir=fetched_at_utc if not raw_subdir else raw_subdir,
             licenses=dict(LICENSE_PER_CLIENT),
         )
+        # Documented behavior keeps the pairs that worked and stages zero
+        # for a pair whose response failed; the run and source then say
+        # `partial` so that batch is not mistaken for a complete sweep.
+        run_status = "partial" if fetch_failures else "ok"
+        sid = _upsert_source(conn, last_status=run_status, **source_kwargs)
         run_id = _start_run(conn, agent_id=agent_id, source_id=sid)
         try:
             stats = _stage_council_minutes_matters(
@@ -1062,19 +1112,17 @@ def ingest(
                 records_in=stats.matters_seen_total,
                 records_out=stats.inserted,
                 errors=len(fetch_failures),
-                status="ok",
+                status=run_status,
                 notes=run_notes,
             )
             conn.commit()
         except Exception as e:
-            _finish_run(
+            _record_failed_run(
                 conn,
-                run_id,
-                records_in=0, records_out=0, errors=1,
-                status="failed",
-                notes=f"{type(e).__name__}: {e}",
+                agent_id=agent_id,
+                error=e,
+                insert_source=lambda: _upsert_source(conn, **source_kwargs),
             )
-            conn.commit()
             raise
     finally:
         conn.close()

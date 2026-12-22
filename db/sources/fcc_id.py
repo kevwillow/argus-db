@@ -412,6 +412,42 @@ def _finish_run(
     )
 
 
+def _record_failed_run(
+    conn: sqlite3.Connection,
+    *,
+    agent_id: str,
+    error: BaseException,
+    insert_source,
+) -> None:
+    """Undo a failed stage and record the failure.
+
+    The rollback discards the DELETE, any rows already inserted and the
+    source-row update made for this run, so the last good batch and the
+    source notes that describe it stay in place. The source is then marked
+    `last_status='failed'` and a `failed` extraction_runs row is written.
+    `insert_source` is called only when no source row existed before.
+    """
+    conn.rollback()
+    row = conn.execute(
+        "SELECT id FROM sources WHERE url = ?", (SOURCE_URL,)
+    ).fetchone()
+    sid = int(row[0]) if row is not None else insert_source()
+    conn.execute(
+        "UPDATE sources SET last_status = ? WHERE id = ?", ("failed", sid)
+    )
+    run_id = _start_run(conn, agent_id=agent_id, source_id=sid)
+    _finish_run(
+        conn,
+        run_id,
+        records_in=0,
+        records_out=0,
+        errors=1,
+        status="failed",
+        notes=f"{type(error).__name__}: {error}",
+    )
+    conn.commit()
+
+
 @dataclass
 class StagingStats:
     inserted: int = 0
@@ -647,13 +683,13 @@ def ingest(
     conn = sqlite3.connect(db_path)
     conn.execute("PRAGMA foreign_keys = ON")
     try:
-        sid = _upsert_source(
-            conn,
+        source_kwargs = dict(
             fetched_at=_utc_now(),
             http_status=http_status,
             byte_count=len(body),
             content_hash=sha,
         )
+        sid = _upsert_source(conn, **source_kwargs)
         run_id = _start_run(conn, agent_id=agent_id, source_id=sid)
         try:
             grantee_rows = list(parse_grantees(body))
@@ -683,16 +719,12 @@ def ingest(
             )
             conn.commit()
         except Exception as e:
-            _finish_run(
+            _record_failed_run(
                 conn,
-                run_id,
-                records_in=0,
-                records_out=0,
-                errors=1,
-                status="failed",
-                notes=f"{type(e).__name__}: {e}",
+                agent_id=agent_id,
+                error=e,
+                insert_source=lambda: _upsert_source(conn, **source_kwargs),
             )
-            conn.commit()
             raise
     finally:
         conn.close()

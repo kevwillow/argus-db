@@ -692,6 +692,42 @@ def _finish_run(
     )
 
 
+def _record_failed_run(
+    conn: sqlite3.Connection,
+    *,
+    agent_id: str,
+    error: BaseException,
+    insert_source,
+) -> None:
+    """Undo a failed stage and record the failure.
+
+    The rollback discards the DELETE, any rows already inserted and the
+    source-row update made for this run, so the last good batch and the
+    source notes that describe it stay in place. The source is then marked
+    `last_status='failed'` and a `failed` extraction_runs row is written.
+    `insert_source` is called only when no source row existed before.
+    """
+    conn.rollback()
+    row = conn.execute(
+        "SELECT id FROM sources WHERE url = ?", (SOURCE_URL,)
+    ).fetchone()
+    sid = int(row[0]) if row is not None else insert_source()
+    conn.execute(
+        "UPDATE sources SET last_status = ? WHERE id = ?", ("failed", sid)
+    )
+    run_id = _start_run(conn, agent_id=agent_id, source_id=sid)
+    _finish_run(
+        conn,
+        run_id,
+        records_in=0,
+        records_out=0,
+        errors=1,
+        status="failed",
+        notes=f"{type(error).__name__}: {error}",
+    )
+    conn.commit()
+
+
 def _maybe_null(value: Optional[str]) -> Optional[str]:
     if value is None:
         return None
@@ -963,6 +999,17 @@ def ingest(
                 while True:
                     page_path = raw_dir / f"vendor_{slug}_page{page}.json"
                     if not page_path.exists():
+                        if page > 1 and page <= PAGE_CAP:
+                            # The previous page said hasNext=true, so the
+                            # fetch that wrote this dir stopped part way.
+                            # Staging what is here would drop the rest of
+                            # this vendor's awards under an `ok` run.
+                            raise RuntimeError(
+                                f"incomplete raw dir {raw_dir}: "
+                                f"{page_path.name} is missing but page "
+                                f"{page - 1} for canonical={canonical!r} "
+                                "reports hasNext=true"
+                            )
                         break
                     payload = page_path.read_bytes()
                     vhash.update(payload)
@@ -1050,14 +1097,14 @@ def ingest(
         )
 
         # ── 3. sources + extraction_runs + stage ───────────────────────
-        sid = _upsert_source(
-            conn,
+        source_kwargs = dict(
             fetched_at=_utc_now(),
             archive_sha256=archive_sha256,
             archive_byte_count=archive_byte_count,
             vendor_count=len(vendor_keywords),
             raw_subdir=fetched_at_utc if not raw_subdir else raw_subdir,
         )
+        sid = _upsert_source(conn, **source_kwargs)
         run_id = _start_run(conn, agent_id=agent_id, source_id=sid)
         try:
             stats = _stage_procurement_records(
@@ -1161,16 +1208,12 @@ def ingest(
             )
             conn.commit()
         except Exception as e:
-            _finish_run(
+            _record_failed_run(
                 conn,
-                run_id,
-                records_in=0,
-                records_out=0,
-                errors=1,
-                status="failed",
-                notes=f"{type(e).__name__}: {e}",
+                agent_id=agent_id,
+                error=e,
+                insert_source=lambda: _upsert_source(conn, **source_kwargs),
             )
-            conn.commit()
             raise
     finally:
         conn.close()
