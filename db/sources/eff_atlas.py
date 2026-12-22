@@ -311,7 +311,9 @@ def parse_atlas(content: bytes) -> Iterator[AtlasRow]:
     The raw Summary is redacted in-place during iteration; callers never
     see the unredacted text on the AtlasRow.
     """
-    text = content.decode("utf-8", errors="replace")
+    # utf-8-sig drops a leading byte-order mark so it does not become part
+    # of the first column name.
+    text = content.decode("utf-8-sig", errors="replace")
     reader = csv.reader(text.splitlines())
     header = next(reader, None)
     if header is None:

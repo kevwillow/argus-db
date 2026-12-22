@@ -160,6 +160,8 @@ def normalize_address(raw: str) -> tuple[str, str]:
     else:
         prefix = s
         mask_bits = 24
+    if any(ch.isalnum() and ch not in "0123456789abcdef" for ch in prefix.lower()):
+        raise ValueError(f"non-hex digit in address {raw!r}")
     hex_chars = "".join(ch for ch in prefix.lower() if ch in "0123456789abcdef")
     if mask_bits not in (24, 28, 36):
         raise ValueError(

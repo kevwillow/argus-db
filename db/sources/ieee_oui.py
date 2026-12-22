@@ -163,6 +163,11 @@ def normalize_assignment(raw: str) -> str:
     See module docstring for examples.
     """
     s = raw.strip().lower()
+    # A letter or digit outside 0-9a-f is not a separator: dropping it would
+    # shift the remaining digits and name a different assignment. Return ""
+    # so parse_csv skips the row.
+    if any(ch.isalnum() and ch not in "0123456789abcdef" for ch in s):
+        return ""
     # Drop any separators IEEE might publish in future variants.
     s = "".join(ch for ch in s if ch in "0123456789abcdef")
     if not s:
@@ -184,6 +189,9 @@ class OuiRow:
     organization_name: str       # raw, verbatim
     organization_address: str    # raw, verbatim (may be empty)
     raw_row: str                 # the full CSV row text (for source_excerpt)
+
+
+_HEX_DIGITS_BY_BLOCK = {"ma_l": 6, "ma_m": 7, "ma_s": 9}
 
 
 def parse_csv(content: bytes, registry_block: str) -> Iterator[OuiRow]:
@@ -219,6 +227,18 @@ def parse_csv(content: bytes, registry_block: str) -> Iterator[OuiRow]:
             )
         normalized = normalize_assignment(assignment)
         if not normalized:
+            continue
+        # Shape check: MA-L is 24 bits, MA-M 28, MA-S 36 (module docstring).
+        want = _HEX_DIGITS_BY_BLOCK.get(registry_block)
+        n_hex = sum(1 for ch in normalized if ch != ":")
+        if want is not None and n_hex != want:
+            LOG.warning(
+                "skipping %s row with %d hex digits (want %d): %r",
+                registry_block,
+                n_hex,
+                want,
+                row,
+            )
             continue
         # Reconstruct the raw row text for source_excerpt — preserve quoting.
         raw_row = ",".join(
