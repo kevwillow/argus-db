@@ -1015,6 +1015,8 @@ _SSID_PATTERN_FP_HOLD_STEMS: frozenset[str] = frozenset({
                 # the SAME row 44726 and drop WITH it: Hak5 ships in no
                 # v1.8.0 feed. Cost accepted; MAC-765 owns restoration
                 # (CEO ruling Option A, MAC-761, 2026-08-20)
+    "axon-",    # Axon Outpost setup network AXON-<9 chars>; as a substring it
+                # also matches home networks such as `Jaxon-WiFi` (0071)
 })
 _SSID_STEM_MIN_LEN = 3
 

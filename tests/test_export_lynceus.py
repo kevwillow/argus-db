@@ -467,6 +467,20 @@ def test_ssid_pattern_to_substring_stingray_held_mac752() -> None:
     assert _ssid_pattern_to_substring("(?i)^stingray[_-]?.*") is None
 
 
+def test_ssid_pattern_to_substring_axon_outpost_held_in_all_mirrors() -> None:
+    # The Axon Outpost setup network is AXON- plus 9 characters. The feed can
+    # only carry the plain substring `axon-`, which also matches a home network
+    # called `Jaxon-WiFi`, so the row stays in the CSV and out of the feeds.
+    # The hold list lives in three files that must agree.
+    from db.validation import coverage_matrix
+    from scripts import fp_magnet_verify
+
+    pattern = "(?i)^AXON-[0-9A-Z]{9}$"
+    assert _ssid_pattern_to_substring(pattern) is None
+    assert coverage_matrix._ssid_pattern_to_substring(pattern) is None
+    assert fp_magnet_verify._ssid_pattern_to_substring(pattern) is None
+
+
 def test_ssid_pattern_to_substring_branch_internal_metachar_in_branch_holds_mac752() -> None:
     # MAC-752 — a branch whose own body has an internal metachar BEYOND
     # the leading run, where the body cannot be cleanly rendered through

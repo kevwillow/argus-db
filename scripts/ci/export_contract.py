@@ -130,13 +130,13 @@ CSV_COLUMNS = (
     "notes",
 )
 
-CSV_ROW_COUNT = 45_773
+CSV_ROW_COUNT = 45_787
 CSV_BLANK_CONFIDENCE = 174
 CSV_ZERO_CONFIDENCE = 262
 
 # --- the argus_record_id duplicate population; see trap 4 in the docstring ---
-CSV_DISTINCT_RECORD_IDS = 45_743
-# Rows beyond one-per-id: 45,773 - 45,743. This is a SURPLUS, and it is NOT the
+CSV_DISTINCT_RECORD_IDS = 45_757
+# Rows beyond one-per-id: 45,787 - 45,757. This is a SURPLUS, and it is NOT the
 # number of rows that share an id -- that is CSV_ROWS_WITH_SHARED_ID, below.
 CSV_DUPLICATE_EXCESS_ROWS = 30
 # Ids that appear on more than one row.
@@ -176,16 +176,16 @@ NON_PUBLIC_URL_SCHEMES = (
 ALL_URL_SCHEMES = PUBLIC_URL_SCHEMES + NON_PUBLIC_URL_SCHEMES
 
 URL_SCHEME_COUNTS = {
-    "https://": 44_778,
+    "https://": 44_790,
     "http://": 60,
     "wave_i_aggregate:": 660,
     "apkcombo:": 188,
-    "APK extract:": 12,
+    "APK extract:": 14,
     "argus-internal:": 73,
     "manufacturer_app:": 2,
 }
-PUBLIC_URL_ROWS = 44_838
-NON_PUBLIC_URL_ROWS = 935
+PUBLIC_URL_ROWS = 44_850
+NON_PUBLIC_URL_ROWS = 937
 
 # The three JSON feeds. Each is an OBJECT of shape {"_meta": {...},
 # "entries": [...]} -- never a bare array. Records live under "entries".
@@ -201,8 +201,8 @@ BEHAVIORAL_KEYS = frozenset(
 )
 
 JSON_FEEDS = {
-    "argus_export.json": (STANDARD_JSON, 1_035, FEED_KEYS),
-    "argus_export_high_confidence.json": (HIGH_CONF_JSON, 504, FEED_KEYS),
+    "argus_export.json": (STANDARD_JSON, 1_037, FEED_KEYS),
+    "argus_export_high_confidence.json": (HIGH_CONF_JSON, 506, FEED_KEYS),
     "argus_export_behavioral_signatures.json": (BEHAVIORAL_JSON, 124, BEHAVIORAL_KEYS),
 }
 

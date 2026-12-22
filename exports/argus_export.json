@@ -1,19 +1,19 @@
 {
   "_meta": {
     "argus_version": "35",
-    "exported_at": "2026-12-17T23:55:09Z",
-    "record_count": 1035,
+    "exported_at": "2026-12-22T02:59:48Z",
+    "record_count": 1037,
     "confidence_threshold": 30,
     "geographic_scope_filter": [
       "US"
     ],
-    "argus_run_id": "809e5e13-6fa6-5f9f-b628-3dd3d0989a8b",
-    "source_record_count": 45773,
+    "argus_run_id": "a2e2c649-1e16-5473-b0cd-30f47b003fba",
+    "source_record_count": 45787,
     "dropped_in_export": {
       "unknown_category": 35868,
       "generic_reserved_uuid": 0,
       "ssid_pattern": 0,
-      "ssid_pattern_fp_hold": 7,
+      "ssid_pattern_fp_hold": 8,
       "device_fingerprint": 6,
       "ble_local_name": 35,
       "ble_characteristic": 20,
@@ -30,7 +30,7 @@
       "bluetooth_le_pdu_type": 0,
       "wifi_frame_control_subtype": 0,
       "wifi_nan_param_signature": 0,
-      "alpr_model": 11,
+      "alpr_model": 18,
       "ble_protocol_byte_table": 0,
       "frequency_band": 32,
       "ble_protocol_byte": 0,
@@ -59,7 +59,7 @@
       "equipment_class_code": 7,
       "network_discovery_protocol_pattern": 11,
       "imei_tac": 0,
-      "procurement_only": 6,
+      "procurement_only": 10,
       "self_exclude_oui": 0,
       "below_confidence_threshold": 0,
       "excluded_source_type": 0,
@@ -4196,6 +4196,12 @@
       "argus_record_id": "a798e325919c7592"
     },
     {
+      "pattern": "5245534f-4c56-4142-4c45-43414d465631",
+      "pattern_type": "ble_uuid",
+      "description": "Axon body_cam",
+      "argus_record_id": "a79c5a5e9b14a833"
+    },
+    {
       "pattern": "00:a7:84",
       "pattern_type": "oui",
       "description": "ITX security cctv_camera",
@@ -5034,6 +5040,12 @@
       "pattern_type": "oui",
       "description": "Hikvision cctv_camera",
       "argus_record_id": "cd0c320ba8891c5f"
+    },
+    {
+      "pattern": "9ec5d2b8-8f51-4dea-9cd3-f3dea220b5e0",
+      "pattern_type": "ble_uuid",
+      "description": "Axon body_cam",
+      "argus_record_id": "cd935cfd72f6657c"
     },
     {
       "pattern": "1748CNA09221118",

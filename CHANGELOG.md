@@ -17,13 +17,13 @@ All notable changes to Argus are documented in this file. The format is loosely 
 ## Unreleased
 
 Fixes from five outside reviews of the v2.0.0 tree. `schema_version` is unchanged at **35**
-(migrations 0068, 0069 and 0070 are data-only).
+(migrations 0068 to 0071 are data-only).
 
 ### If you consume the feeds, read this part
 
-**36 rows were withdrawn, and the feeds moved.** Active identifiers **45,809 -> 45,773**. The
-standard feed goes **1,017 -> 1,035**, the high-confidence feed **507 -> 504**, and the behavioral
-feed **132 -> 124**. The 33 rows 0070 withdraws were never in the JSON feeds, so they leave only
+**36 rows were withdrawn, 14 were added, and the feeds moved.** Active identifiers
+**45,809 -> 45,787**. The standard feed goes **1,017 -> 1,037**, the high-confidence feed
+**507 -> 506**, and the behavioral feed **132 -> 124**. The 33 rows 0070 withdraws were never in the JSON feeds, so they leave only
 `argus_export.csv`.
 
 ### Data
@@ -45,6 +45,13 @@ feed **132 -> 124**. The 33 rows 0070 withdraws were never in the JSON feeds, so
 - **0070** records Axon as the parent of Dedrone and Fusus, both bought by Axon in 2024. Both stay
   visible brands in their own right. No query reads the parent link yet, so search and export
   results do not change.
+- **0071** adds 14 identifiers from a search for ALPR sources beyond Flock Safety. Two are Bluetooth
+  service UUIDs that Axon's own apps scan for, and both reach the feeds. Eleven are model numbers
+  (Axon Outpost and Fleet 3, Motorola, Vigilant, ELSAG, GeoVision, Kapsch), which live in the CSV
+  only. The last is the Wi-Fi name an Axon Outpost camera uses during setup, `AXON-` plus nine
+  characters. Its length comes from a single published sample.
+- The Outpost Wi-Fi name is held out of the JSON feeds. A feed entry is a plain substring, and
+  `axon-` would also match a home network called `Jaxon-WiFi`.
 
 ### Fixed
 
