@@ -1,0 +1,61 @@
+# ClusterFuzzLite batch fuzzing: build the atheris targets in fuzz/ and run
+# them for longer than the PR run, once a week and on demand, against the tip
+# of the default branch. Follows ClusterFuzzLite's documented batch mode, with
+# the same pinned action SHAs as cflite_pr.yml.
+#
+# Deliberately minimal setup, and what that costs:
+#   * permissions are contents: read only (the documented example uses
+#     read-all). There is no storage repo, so no personal access token secret.
+#     Without a storage repo ClusterFuzzLite keeps the corpus as a GitHub
+#     Actions artifact. Fetching the previous run's corpus goes through the
+#     Actions API, which may need actions: read; if it does, each weekly run
+#     starts from an empty corpus instead of building on the last one.
+#   * output-sarif is off, because uploading SARIF needs security-events: write.
+#     Crashes show up as a failed run and an uploaded crash artifact instead of
+#     a code scanning alert.
+#   * No corpus pruning job. The docs ask for one alongside batch fuzzing; it
+#     only matters once the corpus persists between runs.
+#
+# This repo is public. The run log (stack trace) and the crash artifact (the
+# failing input) are visible to anyone who can see the repo's Actions runs. A
+# red run here should be treated as a possible security report: triage it
+# privately, and delete the run's logs and artifacts if the crash is
+# exploitable before it is fixed.
+name: fuzz-batch
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"  # Mondays 04:17 UTC.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    name: clusterfuzzlite batch
+    # Scheduled runs on forks would fuzz someone else's copy and publish its
+    # crashes under their name; only run where the corpus belongs.
+    if: github.repository == 'kevwillow/argus-db'
+    runs-on: ubuntu-latest
+    # 30 minutes of fuzzing plus the build, crash reproduction and artifact
+    # upload. Keep fuzz-seconds at least 10 minutes under this.
+    timeout-minutes: 45
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.ref }}
+      cancel-in-progress: false
+    steps:
+      - name: Build fuzzers
+        uses: google/clusterfuzzlite/actions/build_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
+        with:
+          language: python
+          sanitizer: address
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Run fuzzers
+        uses: google/clusterfuzzlite/actions/run_fuzzers@884713a6c30a92e5e8544c39945cd7cb630abcd1 # v1
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          fuzz-seconds: 1800
+          mode: batch
+          sanitizer: address

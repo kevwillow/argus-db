@@ -10,11 +10,13 @@ name: doc-claims
 # This header used to assert the job was "EXPECTED TO BE RED", and named three
 # specific false claims -- one of which described argus_record_id as a per-row
 # binding key "when 30 rows share an id". That description was itself wrong and
-# is the reason this note now carries no standing verdict. The measured truth is
-# that the CSV has 45,776 distinct `argus_record_id` values across 45,806 rows:
-# 15 ids are shared by more than one row, covering 45 rows in total. 30 is the
-# SURPLUS (45,806 - 45,776), i.e. rows beyond one-per-id, NOT the number of rows
-# that share an id.
+# is the reason this note now carries no standing verdict. The CSV has fewer
+# distinct `argus_record_id` values than rows, because some ids are shared by
+# more than one row. The SURPLUS (rows minus distinct ids, i.e. rows beyond
+# one-per-id) is NOT the number of rows that share an id: each shared id
+# contributes all of its rows to the second figure but only its extra rows to
+# the first. The current figures are whatever check_doc_claims.py measures at
+# HEAD; they are deliberately not repeated here, where they would go stale.
 #
 # So: this job has no expected colour. Whatever check_doc_claims.py reports at
 # HEAD is the answer, and a red run means README.md states something the shipped
